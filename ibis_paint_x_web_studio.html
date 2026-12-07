@@ -1,0 +1,2968 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ibis Paint X - Web Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            ibis: {
+              bg: '#141417',
+              bar: '#1c1c21',
+              panel: '#232329',
+              card: '#2b2b33',
+              hover: '#34343e',
+              border: '#383842',
+              accent: '#00a8ff',
+              accentDark: '#0086cc',
+              text: '#f3f4f6',
+              muted: '#9ca3af'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #141417;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Classic Transparency Checkerboard */
+    .checkerboard {
+      background-color: #ffffff;
+      background-image: 
+        linear-gradient(45deg, #d8d8de 25%, transparent 25%), 
+        linear-gradient(-45deg, #d8d8de 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #d8d8de 75%), 
+        linear-gradient(-45deg, transparent 75%, #d8d8de 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .checkerboard-sm {
+      background-color: #ffffff;
+      background-image: 
+        linear-gradient(45deg, #cccccc 25%, transparent 25%), 
+        linear-gradient(-45deg, #cccccc 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #cccccc 75%), 
+        linear-gradient(-45deg, transparent 75%, #cccccc 75%);
+      background-size: 8px 8px;
+      background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1c1c21;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3e3e4a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #525262;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].ibis-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #34343e;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].ibis-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #00a8ff;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+    input[type="range"].ibis-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #00a8ff;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Floating Vertical Sliders */
+    .v-slider-track {
+      position: relative;
+      width: 28px;
+      height: 140px;
+      background: rgba(28, 28, 33, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid #383842;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 6px 0;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .v-slider-fill {
+      width: 6px;
+      background: #00a8ff;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .v-slider-bg {
+      position: absolute;
+      top: 14px;
+      bottom: 14px;
+      width: 6px;
+      background: #383842;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .v-slider-knob {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #00a8ff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.6);
+      transform: translateY(50%);
+      pointer-events: none;
+    }
+
+    /* Popover Animation */
+    .popover-enter {
+      animation: popFade 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes popFade {
+      from { opacity: 0; transform: scale(0.95) translateY(4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Canvas Cursor Ring */
+    #brushCursor {
+      position: fixed;
+      pointer-events: none;
+      border: 1.5px solid rgba(0, 168, 255, 0.9);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 40;
+      display: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-ibis-bg text-ibis-text">
+
+  <!-- Brush Size Hover Cursor -->
+  <div id="brushCursor"></div>
+
+  <!-- Toast / Status Notification -->
+  <div id="toastMsg" class="fixed top-14 left-1/2 -translate-x-1/2 z-[100] px-3.5 py-1.5 rounded-full bg-ibis-panel/95 border border-ibis-border text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-ibis-accent"></span>
+    <span id="toastText">Action completed</span>
+  </div>
+
+  <!-- ==================== TOP TOOLBAR ==================== -->
+  <header class="h-12 bg-ibis-bar border-b border-ibis-border px-2 sm:px-3 flex items-center justify-between z-30 shrink-0">
+    <!-- Left: Undo / Redo & Selection -->
+    <div class="flex items-center gap-1 sm:gap-1.5">
+      <button id="btnUndo" title="Undo (Ctrl+Z)" class="p-2 rounded-lg hover:bg-ibis-hover active:bg-ibis-card disabled:opacity-35 disabled:pointer-events-none transition text-ibis-text">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+      </button>
+      <button id="btnRedo" title="Redo (Ctrl+Y)" class="p-2 rounded-lg hover:bg-ibis-hover active:bg-ibis-card disabled:opacity-35 disabled:pointer-events-none transition text-ibis-text">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3"/></svg>
+      </button>
+
+      <div class="h-5 w-[1px] bg-ibis-border mx-0.5"></div>
+
+      <!-- Selection Menu Button -->
+      <div class="relative">
+        <button id="btnSelectionMenu" title="Selection Tools" class="p-2 rounded-lg hover:bg-ibis-hover transition flex items-center gap-1 text-ibis-text">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-dasharray="3 3" stroke-linecap="round" stroke-linejoin="round" d="M4 7a3 3 0 013-3h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7z"/>
+          </svg>
+          <span id="selectionBadge" class="hidden w-2 h-2 rounded-full bg-ibis-accent"></span>
+        </button>
+
+        <!-- Selection Popover -->
+        <div id="popoverSelection" class="hidden popover-enter absolute left-0 top-11 w-56 bg-ibis-panel border border-ibis-border rounded-xl shadow-2xl p-2 z-50">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-ibis-muted px-2 py-1">Selection Area</div>
+          <button data-sel-tool="lasso" class="sel-tool-btn w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-left">
+            <svg class="w-4 h-4 text-ibis-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4C6.5 4 3 7.1 3 11s3.5 7 8 7c1.5 0 2.9-.3 4.1-.9.9.9 2.4 1.4 3.9 1.4 1.1 0 2-.9 2-2 0-.8-.5-1.5-1.2-1.8.8-1.1 1.2-2.4 1.2-3.7 0-3.9-3.5-7-8-7z"/></svg>
+            Lasso Selection
+          </button>
+          <button data-sel-tool="wand" class="sel-tool-btn w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-left">
+            <svg class="w-4 h-4 text-ibis-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4V2m0 14v-2M8 9h2m10 0h2M17.8 11.8L19 13m-9-9l1.2 1.2M3 21l9-9m5.8-5.8L19 5"/></svg>
+            Magic Wand
+          </button>
+          <div class="my-1 border-t border-ibis-border"></div>
+          <button id="btnInvertSelection" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-left">
+            <svg class="w-4 h-4 text-ibis-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+            Invert Selection Area
+          </button>
+          <button id="btnClearSelection" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-red-400 text-left">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            Remove Selection Area
+          </button>
+        </div>
+      </div>
+
+      <!-- Transform / Move Layer Tool -->
+      <button id="btnTransformTool" title="Transform / Move Layer" class="p-2 rounded-lg hover:bg-ibis-hover transition text-ibis-text">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 11l5-5m0 0l5 5m-5-5v12M5 17h14"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Center: Zoom Pill & Info -->
+    <div class="hidden md:flex items-center gap-2 bg-ibis-panel border border-ibis-border px-3 py-1 rounded-full text-xs">
+      <span id="activeLayerLabel" class="font-medium text-ibis-text truncate max-w-[130px]">Layer 1</span>
+      <span class="text-ibis-border">|</span>
+      <button id="btnResetZoomTop" title="Reset Zoom & Position" class="font-mono text-ibis-accent hover:underline">100%</button>
+    </div>
+
+    <!-- Right: Stabilizer/Shapes, Symmetry Rulers, Canvas Actions -->
+    <div class="flex items-center gap-1 sm:gap-1.5">
+      <!-- Stabilizer & Drawing Tool Popover -->
+      <div class="relative">
+        <button id="btnStabilizerMenu" title="Stabilizer, Force Fade & Drawing Tools" class="p-2 rounded-lg hover:bg-ibis-hover transition flex items-center gap-1 text-ibis-text">
+          <!-- Iconic ibis Paint X pointing finger / stabilizer wave icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17c3-6 6-6 9 0s6 6 9 0"/>
+            <circle cx="19" cy="7" r="2" fill="currentColor"/>
+          </svg>
+          <span id="stabLevelBadge" class="text-[10px] font-bold text-ibis-accent">4</span>
+        </button>
+
+        <!-- Stabilizer Popover -->
+        <div id="popoverStabilizer" class="hidden popover-enter absolute right-0 top-11 w-72 bg-ibis-panel border border-ibis-border rounded-xl shadow-2xl p-3.5 z-50 space-y-3.5">
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="text-xs font-semibold text-white">Stabilizer</span>
+              <span id="stabValText" class="text-xs font-mono text-ibis-accent font-bold">4</span>
+            </div>
+            <input id="sliderStabilizer" type="range" min="0" max="10" value="4" class="ibis-slider w-full">
+          </div>
+
+          <div class="border-t border-ibis-border pt-2.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-white">Force Fade</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="toggleForceFade" type="checkbox" checked class="sr-only peer">
+                <div class="w-9 h-5 bg-ibis-card peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-ibis-accent"></div>
+              </label>
+            </div>
+            <div id="forceFadeControls" class="space-y-2">
+              <div>
+                <div class="flex justify-between text-[11px] text-ibis-muted mb-1">
+                  <span>Length of Start</span>
+                  <span id="fadeStartText" class="font-mono text-white">40%</span>
+                </div>
+                <input id="sliderFadeStart" type="range" min="0" max="100" value="40" class="ibis-slider w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-ibis-muted mb-1">
+                  <span>Length of End</span>
+                  <span id="fadeEndText" class="font-mono text-white">40%</span>
+                </div>
+                <input id="sliderFadeEnd" type="range" min="0" max="100" value="40" class="ibis-slider w-full">
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-ibis-border pt-2.5">
+            <div class="text-xs font-semibold text-white mb-2">Drawing Tool</div>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button data-shape="freehand" title="Freehand" class="shape-mode-btn active p-2 rounded-lg bg-ibis-accent text-white flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16c4-8 8 4 16-8"/></svg>
+              </button>
+              <button data-shape="line" title="Straight Line" class="shape-mode-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-ibis-text flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+              </button>
+              <button data-shape="rect" title="Rectangle" class="shape-mode-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-ibis-text flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>
+              </button>
+              <button data-shape="circle" title="Ellipse / Circle" class="shape-mode-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-ibis-text flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+              </button>
+              <button data-shape="polyline" title="Polyline (Double-tap to end)" class="shape-mode-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-ibis-text flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="4 17 9 7 15 15 20 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Symmetry Rulers Popover -->
+      <div class="relative">
+        <button id="btnRulerMenu" title="Symmetry Rulers" class="p-2 rounded-lg hover:bg-ibis-hover transition flex items-center gap-1 text-ibis-text">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M4 8l4 4-4 4m16-8l-4 4 4 4"/>
+          </svg>
+        </button>
+
+        <div id="popoverRuler" class="hidden popover-enter absolute right-0 top-11 w-64 bg-ibis-panel border border-ibis-border rounded-xl shadow-2xl p-3.5 z-50 space-y-3">
+          <div class="text-xs font-semibold text-white">Symmetry Rulers</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-ruler="none" class="ruler-btn active px-2.5 py-2 rounded-lg bg-ibis-accent text-white text-xs font-medium flex items-center gap-1.5">
+              <span>Off</span>
+            </button>
+            <button data-ruler="vertical" class="ruler-btn px-2.5 py-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-xs font-medium flex items-center gap-1.5">
+              <span>Mirror (Vertical)</span>
+            </button>
+            <button data-ruler="horizontal" class="ruler-btn px-2.5 py-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-xs font-medium flex items-center gap-1.5">
+              <span>Horizontal</span>
+            </button>
+            <button data-ruler="kaleidoscope" class="ruler-btn px-2.5 py-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-xs font-medium flex items-center gap-1.5">
+              <span>Kaleidoscope</span>
+            </button>
+          </div>
+          <div id="kaleidoscopeControls" class="hidden pt-2 border-t border-ibis-border">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-ibis-muted">Divisions</span>
+              <span id="kaleidoDivText" class="font-mono text-ibis-accent font-bold">6</span>
+            </div>
+            <input id="sliderKaleidoDiv" type="range" min="2" max="12" value="6" class="ibis-slider w-full">
+          </div>
+          <button id="btnCenterRuler" class="w-full py-1.5 rounded-lg bg-ibis-card hover:bg-ibis-hover text-xs text-ibis-muted hover:text-white transition">
+            Reset Ruler to Canvas Center
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas / Export Menu -->
+      <div class="relative">
+        <button id="btnCanvasMenu" title="Canvas Actions & Export" class="p-2 rounded-lg hover:bg-ibis-hover transition text-ibis-text">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+        </button>
+
+        <div id="popoverCanvas" class="hidden popover-enter absolute right-0 top-11 w-52 bg-ibis-panel border border-ibis-border rounded-xl shadow-2xl p-2 z-50 space-y-1">
+          <button id="btnClearLayerTop" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-left">
+            <svg class="w-4 h-4 text-ibis-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            Clear Current Layer
+          </button>
+          <button id="btnFlipCanvasH" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-left">
+            <svg class="w-4 h-4 text-ibis-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+            Flip Canvas Horizontally
+          </button>
+          <button id="btnFlipCanvasV" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-ibis-hover text-xs font-medium text-left">
+            <svg class="w-4 h-4 text-ibis-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+            Flip Canvas Vertically
+          </button>
+          <div class="my-1 border-t border-ibis-border"></div>
+          <button id="btnExportPNG" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-ibis-accent/15 hover:bg-ibis-accent/25 text-ibis-accent text-xs font-semibold text-left">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Save Canvas as PNG
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE VIEWPORT ==================== -->
+  <main id="viewport" class="relative flex-1 w-full h-full overflow-hidden bg-[#101013] flex items-center justify-center">
+    
+    <!-- Transformable Canvas Stage -->
+    <div id="canvasStage" class="absolute origin-top-left shadow-[0_0_40px_rgba(0,0,0,0.75)]" style="width: 1080px; height: 1080px;">
+      <!-- Paper Background Layer -->
+      <div id="paperBackground" class="absolute inset-0 checkerboard pointer-events-none"></div>
+      
+      <!-- Dynamic Layer Canvases Container -->
+      <div id="layersContainer" class="absolute inset-0 pointer-events-none"></div>
+
+      <!-- Active Stroke / Shape Preview Overlay Canvas -->
+      <canvas id="previewCanvas" width="1080" height="1080" class="absolute inset-0 pointer-events-none"></canvas>
+
+      <!-- Selection Ants, Symmetry Rulers & Transform Handles Overlay Canvas -->
+      <canvas id="overlayCanvas" width="1080" height="1080" class="absolute inset-0 pointer-events-none"></canvas>
+    </div>
+
+    <!-- Left Floating Quick Sliders (ibis Paint X signature vertical pill sliders) -->
+    <div class="fixed left-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-3">
+      <!-- Live Value Bubble -->
+      <div id="sliderBubble" class="opacity-0 transition-opacity duration-150 bg-ibis-panel/95 border border-ibis-border px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold text-ibis-accent shadow-lg pointer-events-none whitespace-nowrap">
+        12 px
+      </div>
+
+      <!-- Brush Size Vertical Slider -->
+      <div class="flex flex-col items-center gap-1">
+        <div id="vSliderSize" class="v-slider-track cursor-ns-resize" title="Brush Thickness">
+          <div class="v-slider-bg">
+            <div id="vSliderSizeFill" class="v-slider-fill" style="height: 25%;"></div>
+          </div>
+          <div id="vSliderSizeKnob" class="v-slider-knob" style="bottom: 25%;"></div>
+        </div>
+        <span class="text-[10px] font-semibold text-ibis-muted tracking-tight">SIZE</span>
+      </div>
+
+      <!-- Brush Opacity Vertical Slider -->
+      <div class="flex flex-col items-center gap-1">
+        <div id="vSliderOpacity" class="v-slider-track cursor-ns-resize" title="Brush Opacity">
+          <div class="v-slider-bg">
+            <div id="vSliderOpacityFill" class="v-slider-fill" style="height: 100%;"></div>
+          </div>
+          <div id="vSliderOpacityKnob" class="v-slider-knob" style="bottom: 100%;"></div>
+        </div>
+        <span class="text-[10px] font-semibold text-ibis-muted tracking-tight">OPAC</span>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Floating Zoom Indicator & Reset -->
+    <div class="fixed left-3 bottom-16 z-20 flex items-center gap-1.5 bg-ibis-bar/90 backdrop-blur-md border border-ibis-border px-2.5 py-1 rounded-full shadow-lg text-xs">
+      <button id="btnZoomOut" class="text-ibis-muted hover:text-white px-1 font-bold">-</button>
+      <button id="btnResetZoom" class="font-mono text-ibis-text hover:text-ibis-accent min-w-[42px] text-center">100%</button>
+      <button id="btnZoomIn" class="text-ibis-muted hover:text-white px-1 font-bold">+</button>
+    </div>
+
+    <!-- Transform Tool Floating Confirm Bar (Shown when Transform tool is active) -->
+    <div id="transformBar" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-30 bg-ibis-panel/95 backdrop-blur-md border border-ibis-border px-3 py-1.5 rounded-full shadow-2xl flex items-center gap-2 text-xs">
+      <span class="text-ibis-muted font-medium">Drag to Move • Scale:</span>
+      <input id="transformScaleSlider" type="range" min="20" max="250" value="100" class="ibis-slider w-24">
+      <span id="transformScaleVal" class="font-mono text-ibis-accent w-9">100%</span>
+      <button id="btnTransformCancel" class="p-1.5 rounded-full bg-ibis-card hover:bg-red-500/20 text-red-400" title="Cancel">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <button id="btnTransformApply" class="p-1.5 rounded-full bg-ibis-accent text-white hover:bg-ibis-accentDark" title="Apply Transform">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      </button>
+    </div>
+
+    <!-- Text Tool Floating Modal (Shown when Text tool is tapped on canvas) -->
+    <div id="textToolModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-ibis-panel border border-ibis-border rounded-2xl w-full max-w-sm p-4 shadow-2xl space-y-3 popover-enter">
+        <div class="flex justify-between items-center">
+          <h3 class="text-sm font-bold text-white">Add Text to Layer</h3>
+          <button id="btnCloseTextModal" class="text-ibis-muted hover:text-white">✕</button>
+        </div>
+        <textarea id="textInputField" rows="3" placeholder="Enter your text here..." class="w-full bg-ibis-card border border-ibis-border rounded-xl p-2.5 text-sm text-white focus:outline-none focus:border-ibis-accent"></textarea>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-ibis-muted block mb-1">Font Size (px)</label>
+            <input id="textFontSize" type="number" value="64" min="10" max="400" class="w-full bg-ibis-card border border-ibis-border rounded-lg px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-ibis-muted block mb-1">Font Weight</label>
+            <select id="textFontWeight" class="w-full bg-ibis-card border border-ibis-border rounded-lg px-2.5 py-1.5 text-white">
+              <option value="normal">Regular</option>
+              <option value="bold" selected>Bold</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelText" class="px-3.5 py-1.5 rounded-lg bg-ibis-card hover:bg-ibis-hover text-xs font-medium">Cancel</button>
+          <button id="btnConfirmText" class="px-4 py-1.5 rounded-lg bg-ibis-accent hover:bg-ibis-accentDark text-white text-xs font-semibold">Place Text</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== SLIDE-OUT LAYERS DRAWER ==================== -->
+    <aside id="layersDrawer" class="hidden popover-enter fixed right-2 bottom-16 z-40 w-80 max-w-[calc(100vw-1rem)] bg-ibis-panel/95 backdrop-blur-xl border border-ibis-border rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden" style="max-height: calc(100vh - 8.5rem);">
+      <!-- Top Layer Action Bar -->
+      <div class="px-3 py-2 bg-ibis-bar border-b border-ibis-border flex items-center justify-between">
+        <div class="flex items-center gap-1">
+          <button id="btnAddLayer" title="Add New Layer" class="p-1.5 rounded-lg bg-ibis-accent text-white hover:bg-ibis-accentDark transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          </button>
+          <button id="btnDuplicateLayer" title="Duplicate Layer" class="p-1.5 rounded-lg hover:bg-ibis-hover text-ibis-text transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          </button>
+          <button id="btnMergeDown" title="Merge Layer Down" class="p-1.5 rounded-lg hover:bg-ibis-hover text-ibis-text transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+          </button>
+          <button id="btnDeleteLayer" title="Delete Layer" class="p-1.5 rounded-lg hover:bg-red-500/20 text-red-400 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btnLayerUp" title="Move Layer Up" class="p-1.5 rounded-lg hover:bg-ibis-hover text-ibis-muted hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+          </button>
+          <button id="btnLayerDown" title="Move Layer Down" class="p-1.5 rounded-lg hover:bg-ibis-hover text-ibis-muted hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <button id="btnCloseLayers" class="p-1.5 rounded-lg hover:bg-ibis-hover text-ibis-muted hover:text-white ml-1">✕</button>
+        </div>
+      </div>
+
+      <!-- Active Layer Flags (Clipping, Alpha Lock) -->
+      <div class="px-3 py-2 bg-ibis-card/60 border-b border-ibis-border flex items-center justify-between gap-2 text-[11px]">
+        <button id="btnToggleClipping" class="flex-1 py-1.5 px-2 rounded-lg bg-ibis-card border border-ibis-border hover:border-ibis-accent flex items-center justify-center gap-1.5 font-medium transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+          <span>Clipping</span>
+        </button>
+        <button id="btnToggleAlphaLock" class="flex-1 py-1.5 px-2 rounded-lg bg-ibis-card border border-ibis-border hover:border-ibis-accent flex items-center justify-center gap-1.5 font-medium transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+          <span>Alpha Lock</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Layers List -->
+      <div id="layersList" class="flex-1 overflow-y-auto p-2 space-y-1.5 min-h-[140px]">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <!-- Background Paper Selector -->
+      <div class="px-3 py-2 bg-ibis-card/40 border-t border-ibis-border flex items-center justify-between text-xs">
+        <span class="text-ibis-muted font-medium">Background</span>
+        <div class="flex items-center gap-1.5">
+          <button data-bg="transparent" title="Transparent" class="bg-mode-btn active w-6 h-6 rounded-md checkerboard-sm border-2 border-ibis-accent"></button>
+          <button data-bg="#ffffff" title="White Paper" class="bg-mode-btn w-6 h-6 rounded-md bg-white border border-ibis-border"></button>
+          <button data-bg="#e5e7eb" title="Light Gray" class="bg-mode-btn w-6 h-6 rounded-md bg-gray-200 border border-ibis-border"></button>
+          <button data-bg="#18181b" title="Dark Paper" class="bg-mode-btn w-6 h-6 rounded-md bg-zinc-900 border border-ibis-border"></button>
+        </div>
+      </div>
+
+      <!-- Active Layer Blend Mode & Opacity Footer -->
+      <div class="p-3 bg-ibis-bar border-t border-ibis-border space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ibis-muted">Blend</span>
+          <select id="layerBlendSelect" class="flex-1 bg-ibis-card border border-ibis-border rounded-lg px-2.5 py-1 text-xs font-medium text-white focus:outline-none focus:border-ibis-accent">
+            <option value="source-over">Normal</option>
+            <option value="multiply">Multiply</option>
+            <option value="screen">Screen</option>
+            <option value="overlay">Overlay</option>
+            <option value="darken">Darken</option>
+            <option value="lighten">Lighten</option>
+            <option value="color-dodge">Color Dodge</option>
+            <option value="lighter">Add (Linear Dodge)</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="text-xs text-ibis-muted">Opacity</span>
+          <input id="layerOpacitySlider" type="range" min="0" max="100" value="100" class="ibis-slider flex-1">
+          <span id="layerOpacityText" class="text-xs font-mono text-ibis-accent w-9 text-right">100%</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== BRUSH LIBRARY DRAWER ==================== -->
+    <div id="brushDrawer" class="hidden popover-enter fixed bottom-16 left-1/2 -translate-x-1/2 sm:left-16 sm:translate-x-0 z-40 w-[340px] max-w-[calc(100vw-1rem)] bg-ibis-panel/95 backdrop-blur-xl border border-ibis-border rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div class="px-3.5 py-2.5 bg-ibis-bar border-b border-ibis-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-ibis-accent">Brush Library</span>
+          <span id="selectedBrushNameHeader" class="text-xs text-ibis-muted">Dip Pen (Hard)</span>
+        </div>
+        <button id="btnCloseBrushDrawer" class="text-ibis-muted hover:text-white text-sm">✕</button>
+      </div>
+
+      <!-- Stroke Live Preview Box -->
+      <div class="p-3 bg-[#16161a] border-b border-ibis-border flex flex-col items-center justify-center">
+        <canvas id="brushPreviewCanvas" width="300" height="54" class="w-full h-[54px] rounded-lg bg-ibis-card/40"></canvas>
+      </div>
+
+      <!-- Brush Presets List -->
+      <div id="brushListContainer" class="max-h-56 overflow-y-auto p-2 space-y-1">
+        <!-- Populated via JS -->
+      </div>
+
+      <!-- Quick Brush Parameters -->
+      <div class="p-3 bg-ibis-bar border-t border-ibis-border space-y-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-ibis-muted w-16">Thickness</span>
+          <input id="drawerBrushSize" type="range" min="1" max="200" value="12" class="ibis-slider flex-1">
+          <span id="drawerBrushSizeVal" class="font-mono text-white w-10 text-right">12px</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-ibis-muted w-16">Opacity</span>
+          <input id="drawerBrushOpacity" type="range" min="1" max="100" value="100" class="ibis-slider flex-1">
+          <span id="drawerBrushOpacityVal" class="font-mono text-white w-10 text-right">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== COLOR PICKER POPOVER ==================== -->
+    <div id="colorDrawer" class="hidden popover-enter fixed bottom-16 left-1/2 -translate-x-1/2 z-40 w-[310px] max-w-[calc(100vw-1rem)] bg-ibis-panel/95 backdrop-blur-xl border border-ibis-border rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div class="px-3.5 py-2.5 bg-ibis-bar border-b border-ibis-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div id="colorPreviewCurrent" class="w-5 h-5 rounded-md border border-white/40 bg-black"></div>
+          <span id="colorHexDisplay" class="text-xs font-mono font-bold text-white">#000000</span>
+        </div>
+        <button id="btnCloseColorDrawer" class="text-ibis-muted hover:text-white text-sm">✕</button>
+      </div>
+
+      <div class="p-3.5 flex flex-col items-center space-y-3">
+        <!-- ibis Paint X Iconic HSB Color Wheel + Inner Square -->
+        <div class="relative w-[210px] h-[210px] flex items-center justify-center">
+          <canvas id="colorWheelCanvas" width="210" height="210" class="cursor-crosshair"></canvas>
+        </div>
+
+        <!-- HSB Sliders -->
+        <div class="w-full space-y-2 text-[11px]">
+          <div class="flex items-center gap-2">
+            <span class="text-ibis-muted w-4 font-bold">H</span>
+            <input id="sliderHue" type="range" min="0" max="360" value="0" class="ibis-slider flex-1">
+            <span id="valHue" class="font-mono w-8 text-right">0°</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-ibis-muted w-4 font-bold">S</span>
+            <input id="sliderSat" type="range" min="0" max="100" value="0" class="ibis-slider flex-1">
+            <span id="valSat" class="font-mono w-8 text-right">0%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-ibis-muted w-4 font-bold">B</span>
+            <input id="sliderBri" type="range" min="0" max="100" value="0" class="ibis-slider flex-1">
+            <span id="valBri" class="font-mono w-8 text-right">0%</span>
+          </div>
+        </div>
+
+        <!-- Swatches Palette -->
+        <div class="w-full pt-2 border-t border-ibis-border">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-[11px] font-semibold text-ibis-muted">Swatches</span>
+            <button id="btnAddSwatch" class="text-[11px] text-ibis-accent hover:underline font-medium">+ Save Color</button>
+          </div>
+          <div id="swatchesGrid" class="grid grid-cols-8 gap-1.5">
+            <!-- Swatches rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TOOL SWITCHER GRID POPOVER ==================== -->
+    <div id="toolDrawer" class="hidden popover-enter fixed bottom-16 left-2 z-40 w-64 bg-ibis-panel/95 backdrop-blur-xl border border-ibis-border rounded-2xl shadow-2xl p-2.5">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-ibis-muted px-2 pb-1.5">Tools</div>
+      <div class="grid grid-cols-3 gap-1.5 text-xs">
+        <button data-tool="brush" class="tool-grid-btn active flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-accent text-white font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          <span>Brush</span>
+        </button>
+        <button data-tool="eraser" class="tool-grid-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7-7-7 9-9 7 7-2 2zM5 21h14"/></svg>
+          <span>Eraser</span>
+        </button>
+        <button data-tool="smudge" class="tool-grid-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11"/></svg>
+          <span>Smudge</span>
+        </button>
+        <button data-tool="blur" class="tool-grid-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.97 5.37-7 8.87-7 12a7 7 0 1014 0c0-3.13-2.03-6.63-7-12z"/></svg>
+          <span>Blur</span>
+        </button>
+        <button data-tool="bucket" class="tool-grid-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11l-8-8-8.6 8.6a2 2 0 000 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11zm-14 2h12m3 3s2 2.2 2 3.5a2 2 0 11-4 0c0-1.3 2-3.5 2-3.5z"/></svg>
+          <span>Bucket</span>
+        </button>
+        <button data-tool="text" class="tool-grid-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14m-4 0h8"/></svg>
+          <span>Text</span>
+        </button>
+        <button data-tool="eyedropper" class="tool-grid-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+          <span>Eyedropper</span>
+        </button>
+        <button id="btnCanvasResizeOpen" class="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover text-ibis-text font-medium">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          <span>Canvas</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Canvas Resize / New Canvas Modal -->
+    <div id="canvasResizeModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-ibis-panel border border-ibis-border rounded-2xl w-full max-w-xs p-4 shadow-2xl space-y-3 popover-enter">
+        <div class="flex justify-between items-center">
+          <h3 class="text-sm font-bold text-white">New / Resize Canvas</h3>
+          <button id="btnCloseResizeModal" class="text-ibis-muted hover:text-white">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button data-preset="1080x1080" class="preset-size-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-left">
+            <div class="font-bold text-white">1 : 1 SD</div>
+            <div class="text-ibis-muted text-[10px]">1080 × 1080</div>
+          </button>
+          <button data-preset="1920x1080" class="preset-size-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-left">
+            <div class="font-bold text-white">16 : 9 HD</div>
+            <div class="text-ibis-muted text-[10px]">1920 × 1080</div>
+          </button>
+          <button data-preset="1080x1920" class="preset-size-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-left">
+            <div class="font-bold text-white">9 : 16 Story</div>
+            <div class="text-ibis-muted text-[10px]">1080 × 1920</div>
+          </button>
+          <button data-preset="1536x2048" class="preset-size-btn p-2 rounded-lg bg-ibis-card hover:bg-ibis-hover text-left">
+            <div class="font-bold text-white">3 : 4 Portrait</div>
+            <div class="text-ibis-muted text-[10px]">1536 × 2048</div>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+          <div>
+            <label class="text-ibis-muted block mb-1">Width (px)</label>
+            <input id="inputCanvasW" type="number" value="1080" min="100" max="4096" class="w-full bg-ibis-card border border-ibis-border rounded-lg px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-ibis-muted block mb-1">Height (px)</label>
+            <input id="inputCanvasH" type="number" value="1080" min="100" max="4096" class="w-full bg-ibis-card border border-ibis-border rounded-lg px-2.5 py-1.5 text-white">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelResize" class="px-3 py-1.5 rounded-lg bg-ibis-card hover:bg-ibis-hover text-xs">Cancel</button>
+          <button id="btnApplyResize" class="px-4 py-1.5 rounded-lg bg-ibis-accent hover:bg-ibis-accentDark text-white text-xs font-semibold">Apply</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==================== BOTTOM TOOLBAR ==================== -->
+  <footer class="h-14 bg-ibis-bar border-t border-ibis-border px-2 sm:px-4 flex items-center justify-between z-30 shrink-0">
+    <!-- Left Group: Active Tool Switcher + Quick Toggle Brush/Eraser -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnToolSwitcher" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-ibis-card hover:bg-ibis-hover border border-ibis-border transition">
+        <span id="activeToolIcon" class="text-ibis-accent">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+        </span>
+        <span id="activeToolLabel" class="text-xs font-semibold hidden sm:inline">Brush</span>
+        <svg class="w-3.5 h-3.5 text-ibis-muted" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+      </button>
+
+      <!-- Quick Brush/Eraser Swap Button (Signature ibis Paint X workflow) -->
+      <button id="btnQuickSwapEraser" title="Quick Toggle Brush / Eraser (E)" class="p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover border border-ibis-border text-ibis-text transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7-7-7 9-9 7 7-2 2zM5 21h14"/></svg>
+      </button>
+    </div>
+
+    <!-- Center Group: Brush Preset Selector + Color Swatch Button + Eyedropper -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Brush Library Trigger -->
+      <button id="btnOpenBrushDrawer" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-ibis-card hover:bg-ibis-hover border border-ibis-border transition max-w-[155px] sm:max-w-[200px]">
+        <svg class="w-4 h-4 text-ibis-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"/></svg>
+        <span id="bottomBrushName" class="text-xs font-medium truncate">Dip Pen (Hard)</span>
+      </button>
+
+      <!-- Color Picker Trigger -->
+      <button id="btnOpenColorDrawer" title="Color Palette" class="w-10 h-10 rounded-xl p-1 bg-ibis-card hover:bg-ibis-hover border border-ibis-border flex items-center justify-center transition">
+        <div id="bottomColorSwatch" class="w-full h-full rounded-lg border border-white/30 shadow-inner" style="background-color: #000000;"></div>
+      </button>
+
+      <!-- Quick Eyedropper Button -->
+      <button id="btnQuickEyedropper" title="Eyedropper (Alt / I)" class="p-2.5 rounded-xl bg-ibis-card hover:bg-ibis-hover border border-ibis-border text-ibis-text transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+      </button>
+    </div>
+
+    <!-- Right Group: Layers Button with Badge & Gallery/Reset -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnOpenLayers" title="Layers" class="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ibis-card hover:bg-ibis-hover border border-ibis-border transition">
+        <svg class="w-5 h-5 text-ibis-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <span id="layerCountBadge" class="px-1.5 py-0.2 rounded-md bg-ibis-accent text-white text-[11px] font-bold">1</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ==================== APPLICATION ENGINE SCRIPT ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* -------------------------------------------------------------------------- */
+      /*                               1. APP STATE                                 */
+      /* -------------------------------------------------------------------------- */
+      const state = {
+        canvasWidth: 1080,
+        canvasHeight: 1080,
+        zoom: 0.55,
+        panX: 0,
+        panY: 0,
+        isSpacePressed: false,
+        isPanning: false,
+        panStart: { x: 0, y: 0 },
+
+        // Tools: 'brush', 'eraser', 'smudge', 'blur', 'bucket', 'text', 'eyedropper', 'lasso', 'wand', 'transform'
+        activeTool: 'brush',
+        previousTool: 'brush',
+
+        // Brush settings
+        brushId: 'dip-hard',
+        brushSize: 12,
+        brushOpacity: 1.0, // 0..1
+        stabilizer: 4,     // 0..10
+        forceFade: true,
+        fadeStart: 0.4,    // 0..1
+        fadeEnd: 0.4,      // 0..1
+        shapeMode: 'freehand', // 'freehand', 'line', 'rect', 'circle', 'polyline'
+
+        // Color (HSB + Hex)
+        hue: 0,
+        sat: 0,
+        bri: 0,
+        colorHex: '#000000',
+        swatches: [
+          '#000000', '#ffffff', '#ef4444', '#f97316',
+          '#eab308', '#22c55e', '#00a8ff', '#6366f1',
+          '#a855f7', '#ec4899', '#78350f', '#9ca3af',
+          '#fca5a5', '#fde047', '#86efac', '#93c5fd'
+        ],
+
+        // Symmetry Rulers
+        rulerType: 'none', // 'none', 'vertical', 'horizontal', 'kaleidoscope'
+        kaleidoDivisions: 6,
+        rulerCenter: { x: 540, y: 540 },
+
+        // Selection
+        hasSelection: false,
+        selectionPath: null, // Array of {x, y}
+        selectionMaskCanvas: null, // Offscreen canvas where alpha > 0 is selected
+
+        // Layers
+        layers: [],
+        activeLayerIndex: 0,
+        layerIdCounter: 1,
+        backgroundMode: 'transparent',
+
+        // Undo / Redo History
+        history: [],
+        historyIndex: -1,
+        maxHistory: 25,
+
+        // Drawing Runtime
+        isDrawing: false,
+        rawPoints: [],
+        stabilizedPoint: null,
+        polylinePoints: [],
+        textClickPos: { x: 540, y: 540 },
+
+        // Transform Runtime
+        transformSnapshot: null,
+        transformOffset: { x: 0, y: 0 },
+        transformScale: 1.0,
+        transformDragStart: null
+      };
+
+      /* -------------------------------------------------------------------------- */
+      /*                            2. BRUSH PRESETS                                */
+      /* -------------------------------------------------------------------------- */
+      const BRUSH_PRESETS = [
+        { id: 'dip-hard', name: 'Dip Pen (Hard)', hardness: 0.96, spacing: 0.08, opacityMult: 1.0, scatter: 0, grain: false, taper: true },
+        { id: 'dip-soft', name: 'Dip Pen (Soft)', hardness: 0.65, spacing: 0.08, opacityMult: 0.95, scatter: 0, grain: false, taper: true },
+        { id: 'felt-hard', name: 'Felt Tip Pen (Hard)', hardness: 0.92, spacing: 0.1, opacityMult: 0.9, scatter: 0, grain: false, taper: false },
+        { id: 'airbrush', name: 'Airbrush (Normal)', hardness: 0.05, spacing: 0.12, opacityMult: 0.25, scatter: 0, grain: false, taper: false },
+        { id: 'pencil', name: 'Pencil (Graphite)', hardness: 0.75, spacing: 0.15, opacityMult: 0.75, scatter: 0.12, grain: true, taper: true },
+        { id: 'watercolor', name: 'Watercolor (Real)', hardness: 0.35, spacing: 0.12, opacityMult: 0.35, scatter: 0.05, grain: true, taper: false },
+        { id: 'marker', name: 'Marker (Chisel)', hardness: 0.85, spacing: 0.07, opacityMult: 0.65, scatter: 0, grain: false, taper: false },
+        { id: 'pixel', name: 'Digital / Pixel Pen', hardness: 1.0, spacing: 0.05, opacityMult: 1.0, scatter: 0, grain: false, taper: false, pixel: true }
+      ];
+
+      function getActiveBrush() {
+        return BRUSH_PRESETS.find(b => b.id === state.brushId) || BRUSH_PRESETS[0];
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                              3. DOM REFERENCES                             */
+      /* -------------------------------------------------------------------------- */
+      const viewport = document.getElementById('viewport');
+      const canvasStage = document.getElementById('canvasStage');
+      const paperBackground = document.getElementById('paperBackground');
+      const layersContainer = document.getElementById('layersContainer');
+      const previewCanvas = document.getElementById('previewCanvas');
+      const previewCtx = previewCanvas.getContext('2d');
+      const overlayCanvas = document.getElementById('overlayCanvas');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const brushCursor = document.getElementById('brushCursor');
+
+      /* -------------------------------------------------------------------------- */
+      /*                            4. UTILITY FUNCTIONS                            */
+      /* -------------------------------------------------------------------------- */
+      function showToast(msg) {
+        const toast = document.getElementById('toastMsg');
+        document.getElementById('toastText').textContent = msg;
+        toast.classList.remove('opacity-0');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.add('opacity-0'), 1800);
+      }
+
+      function hsbToHex(h, s, b) {
+        s /= 100;
+        b /= 100;
+        const k = (n) => (n + h / 60) % 6;
+        const f = (n) => b * (1 - s * Math.max(0, Math.min(k(n), 4 - k(n), 1)));
+        const r = Math.round(255 * f(5));
+        const g = Math.round(255 * f(3));
+        const bl = Math.round(255 * f(1));
+        return '#' + [r, g, bl].map(x => x.toString(16).padStart(2, '0')).join('');
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function rgbToHsb(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const d = max - min;
+        let h = 0;
+        const s = max === 0 ? 0 : d / max;
+        const v = max;
+        if (max !== min) {
+          switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+          }
+          h /= 6;
+        }
+        return { h: Math.round(h * 360), s: Math.round(s * 100), b: Math.round(v * 100) };
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                        5. VIEWPORT ZOOM & PAN ENGINE                       */
+      /* -------------------------------------------------------------------------- */
+      function centerCanvasInViewport() {
+        const vw = viewport.clientWidth;
+        const vh = viewport.clientHeight;
+        const margin = 90;
+        const fitScale = Math.min((vw - margin) / state.canvasWidth, (vh - margin) / state.canvasHeight, 1.0);
+        state.zoom = Math.max(0.1, Number(fitScale.toFixed(2)));
+        state.panX = (vw - state.canvasWidth * state.zoom) / 2;
+        state.panY = (vh - state.canvasHeight * state.zoom) / 2;
+        updateStageTransform();
+      }
+
+      function updateStageTransform() {
+        canvasStage.style.width = `${state.canvasWidth}px`;
+        canvasStage.style.height = `${state.canvasHeight}px`;
+        canvasStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+        const pct = `${Math.round(state.zoom * 100)}%`;
+        document.getElementById('btnResetZoom').textContent = pct;
+        document.getElementById('btnResetZoomTop').textContent = pct;
+      }
+
+      function screenToCanvas(clientX, clientY) {
+        const rect = viewport.getBoundingClientRect();
+        const vx = clientX - rect.left;
+        const vy = clientY - rect.top;
+        return {
+          x: (vx - state.panX) / state.zoom,
+          y: (vy - state.panY) / state.zoom
+        };
+      }
+
+      function zoomAtPoint(factor, clientX, clientY) {
+        const rect = viewport.getBoundingClientRect();
+        const vx = clientX - rect.left;
+        const vy = clientY - rect.top;
+        const cx = (vx - state.panX) / state.zoom;
+        const cy = (vy - state.panY) / state.zoom;
+
+        const newZoom = Math.min(8.0, Math.max(0.1, state.zoom * factor));
+        state.panX = vx - cx * newZoom;
+        state.panY = vy - cy * newZoom;
+        state.zoom = newZoom;
+        updateStageTransform();
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                        6. MULTI-LAYER SYSTEM & DOM                         */
+      /* -------------------------------------------------------------------------- */
+      function createLayerObject(name) {
+        const canvas = document.createElement('canvas');
+        canvas.width = state.canvasWidth;
+        canvas.height = state.canvasHeight;
+        canvas.className = 'absolute inset-0 pointer-events-none';
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        return {
+          id: state.layerIdCounter++,
+          name: name || `Layer ${state.layerIdCounter - 1}`,
+          canvas,
+          ctx,
+          visible: true,
+          opacity: 1.0,
+          blendMode: 'source-over',
+          alphaLock: false,
+          clipping: false
+        };
+      }
+
+      function getActiveLayer() {
+        return state.layers[state.activeLayerIndex];
+      }
+
+      function rebuildLayerDOMStack() {
+        layersContainer.innerHTML = '';
+        // Render bottom-to-top (index 0 is bottom layer, highest index is top layer)
+        state.layers.forEach((layer, idx) => {
+          layer.canvas.style.display = layer.visible ? 'block' : 'none';
+          layer.canvas.style.opacity = layer.opacity;
+          layer.canvas.style.mixBlendMode = layer.blendMode === 'source-over' ? 'normal' :
+                                           layer.blendMode === 'lighter' ? 'plus-lighter' : layer.blendMode;
+          layer.canvas.style.zIndex = idx + 1;
+          layersContainer.appendChild(layer.canvas);
+        });
+        updateLayersUI();
+      }
+
+      function updateLayersUI() {
+        const list = document.getElementById('layersList');
+        list.innerHTML = '';
+        const activeLayer = getActiveLayer();
+
+        document.getElementById('layerCountBadge').textContent = state.layers.length;
+        if (activeLayer) {
+          document.getElementById('activeLayerLabel').textContent = activeLayer.name;
+          document.getElementById('layerBlendSelect').value = activeLayer.blendMode;
+          document.getElementById('layerOpacitySlider').value = Math.round(activeLayer.opacity * 100);
+          document.getElementById('layerOpacityText').textContent = `${Math.round(activeLayer.opacity * 100)}%`;
+
+          const btnClip = document.getElementById('btnToggleClipping');
+          const btnAlpha = document.getElementById('btnToggleAlphaLock');
+          btnClip.classList.toggle('bg-ibis-accent', activeLayer.clipping);
+          btnClip.classList.toggle('text-white', activeLayer.clipping);
+          btnAlpha.classList.toggle('bg-ibis-accent', activeLayer.alphaLock);
+          btnAlpha.classList.toggle('text-white', activeLayer.alphaLock);
+        }
+
+        // Display top-to-bottom in UI list
+        for (let i = state.layers.length - 1; i >= 0; i--) {
+          const layer = state.layers[i];
+          const isSelected = i === state.activeLayerIndex;
+
+          const item = document.createElement('div');
+          item.className = `flex items-center gap-2 p-2 rounded-xl border transition cursor-pointer ${
+            isSelected
+              ? 'bg-ibis-accent/20 border-ibis-accent'
+              : 'bg-ibis-card/70 border-ibis-border hover:bg-ibis-hover'
+          }`;
+
+          // Clipping indicator indent
+          if (layer.clipping) {
+            item.classList.add('ml-4');
+          }
+
+          // Thumbnail
+          const thumbWrap = document.createElement('div');
+          thumbWrap.className = 'w-11 h-11 rounded-lg checkerboard-sm border border-ibis-border overflow-hidden shrink-0 relative';
+          const thumbCanvas = document.createElement('canvas');
+          thumbCanvas.width = 44;
+          thumbCanvas.height = 44;
+          const tCtx = thumbCanvas.getContext('2d');
+          tCtx.drawImage(layer.canvas, 0, 0, 44, 44);
+          thumbWrap.appendChild(thumbCanvas);
+
+          // Layer Meta
+          const info = document.createElement('div');
+          info.className = 'flex-1 min-w-0';
+          const titleRow = document.createElement('div');
+          titleRow.className = 'text-xs font-semibold text-white truncate flex items-center gap-1';
+          if (layer.clipping) {
+            titleRow.innerHTML += `<span class="text-ibis-accent font-bold">↳</span>`;
+          }
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = layer.name;
+          titleRow.appendChild(nameSpan);
+
+          const subRow = document.createElement('div');
+          subRow.className = 'text-[10px] text-ibis-muted flex items-center gap-2 mt-0.5';
+          const blendLabel = layer.blendMode === 'source-over' ? 'Normal' : layer.blendMode;
+          subRow.innerHTML = `<span>${blendLabel}</span><span>•</span><span>${Math.round(layer.opacity * 100)}%</span>`;
+          if (layer.alphaLock) {
+            subRow.innerHTML += `<span class="text-ibis-accent font-bold">🔒</span>`;
+          }
+
+          info.appendChild(titleRow);
+          info.appendChild(subRow);
+
+          // Visibility Eye Toggle
+          const eyeBtn = document.createElement('button');
+          eyeBtn.className = `p-1.5 rounded-lg hover:bg-ibis-panel ${layer.visible ? 'text-white' : 'text-ibis-muted opacity-40'}`;
+          eyeBtn.innerHTML = layer.visible
+            ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`
+            : `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>`;
+          eyeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            layer.visible = !layer.visible;
+            rebuildLayerDOMStack();
+          });
+
+          item.addEventListener('click', () => {
+            state.activeLayerIndex = i;
+            updateLayersUI();
+          });
+
+          item.appendChild(thumbWrap);
+          item.appendChild(info);
+          item.appendChild(eyeBtn);
+          list.appendChild(item);
+        }
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                           7. UNDO / REDO HISTORY                           */
+      /* -------------------------------------------------------------------------- */
+      function pushHistorySnapshot() {
+        // Trim forward redo history
+        if (state.historyIndex < state.history.length - 1) {
+          state.history = state.history.slice(0, state.historyIndex + 1);
+        }
+
+        const snapshot = {
+          activeLayerIndex: state.activeLayerIndex,
+          layers: state.layers.map(l => ({
+            id: l.id,
+            name: l.name,
+            visible: l.visible,
+            opacity: l.opacity,
+            blendMode: l.blendMode,
+            alphaLock: l.alphaLock,
+            clipping: l.clipping,
+            imageData: l.ctx.getImageData(0, 0, state.canvasWidth, state.canvasHeight)
+          }))
+        };
+
+        state.history.push(snapshot);
+        if (state.history.length > state.maxHistory) {
+          state.history.shift();
+        } else {
+          state.historyIndex++;
+        }
+        updateUndoRedoButtons();
+      }
+
+      function restoreHistorySnapshot(index) {
+        if (index < 0 || index >= state.history.length) return;
+        const snap = state.history[index];
+        state.layers = snap.layers.map(sl => {
+          const layer = createLayerObject(sl.name);
+          layer.id = sl.id;
+          layer.visible = sl.visible;
+          layer.opacity = sl.opacity;
+          layer.blendMode = sl.blendMode;
+          layer.alphaLock = sl.alphaLock;
+          layer.clipping = sl.clipping;
+          layer.ctx.putImageData(sl.imageData, 0, 0);
+          return layer;
+        });
+        state.activeLayerIndex = Math.min(snap.activeLayerIndex, state.layers.length - 1);
+        state.historyIndex = index;
+        rebuildLayerDOMStack();
+        updateUndoRedoButtons();
+      }
+
+      function updateUndoRedoButtons() {
+        document.getElementById('btnUndo').disabled = state.historyIndex <= 0;
+        document.getElementById('btnRedo').disabled = state.historyIndex >= state.history.length - 1;
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                     8. SYMMETRY, SELECTION & STROKE ENGINE                 */
+      /* -------------------------------------------------------------------------- */
+      function getSymmetryPoints(pt) {
+        const cx = state.rulerCenter.x;
+        const cy = state.rulerCenter.y;
+        const mode = state.rulerType;
+
+        if (mode === 'none') return [pt];
+        if (mode === 'vertical') {
+          return [pt, { x: 2 * cx - pt.x, y: pt.y }];
+        }
+        if (mode === 'horizontal') {
+          return [pt, { x: pt.x, y: 2 * cy - pt.y }];
+        }
+        if (mode === 'kaleidoscope') {
+          const pts = [];
+          const dx = pt.x - cx;
+          const dy = pt.y - cy;
+          const r = Math.hypot(dx, dy);
+          const baseAngle = Math.atan2(dy, dx);
+          const step = (Math.PI * 2) / state.kaleidoDivisions;
+          for (let i = 0; i < state.kaleidoDivisions; i++) {
+            const a = baseAngle + i * step;
+            pts.push({
+              x: cx + r * Math.cos(a),
+              y: cy + r * Math.sin(a)
+            });
+          }
+          return pts;
+        }
+        return [pt];
+      }
+
+      // Offscreen stroke buffer so opacity doesn't compound within a single stroke
+      const strokeBuffer = document.createElement('canvas');
+      strokeBuffer.width = 1080;
+      strokeBuffer.height = 1080;
+      const strokeCtx = strokeBuffer.getContext('2d');
+
+      function ensureBufferSizes() {
+        if (strokeBuffer.width !== state.canvasWidth || strokeBuffer.height !== state.canvasHeight) {
+          strokeBuffer.width = state.canvasWidth;
+          strokeBuffer.height = state.canvasHeight;
+          previewCanvas.width = state.canvasWidth;
+          previewCanvas.height = state.canvasHeight;
+          overlayCanvas.width = state.canvasWidth;
+          overlayCanvas.height = state.canvasHeight;
+        }
+      }
+
+      function drawBrushDab(ctx, x, y, radius, color, brush) {
+        if (radius <= 0.1) return;
+        let rx = x;
+        let ry = y;
+        if (brush.scatter > 0) {
+          rx += (Math.random() - 0.5) * radius * brush.scatter * 2;
+          ry += (Math.random() - 0.5) * radius * brush.scatter * 2;
+        }
+
+        if (brush.pixel) {
+          ctx.fillStyle = color;
+          const s = Math.max(1, Math.round(radius * 2));
+          ctx.fillRect(Math.round(rx - s / 2), Math.round(ry - s / 2), s, s);
+          return;
+        }
+
+        const rgb = hexToRgb(color);
+        if (brush.hardness >= 0.9) {
+          ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${brush.opacityMult})`;
+          ctx.beginPath();
+          ctx.arc(rx, ry, radius, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const grad = ctx.createRadialGradient(rx, ry, radius * brush.hardness * 0.6, rx, ry, radius);
+          grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${brush.opacityMult})`);
+          grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(rx, ry, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function renderStrokePointsToBuffer(points) {
+        ensureBufferSizes();
+        strokeCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        if (points.length === 0) return;
+
+        const brush = getActiveBrush();
+        const isEraser = state.activeTool === 'eraser';
+        const color = isEraser ? '#000000' : state.colorHex;
+        const baseRadius = state.brushSize / 2;
+
+        // Calculate cumulative arc length for Force Fade tapering
+        const dists = [0];
+        let totalLen = 0;
+        for (let i = 1; i < points.length; i++) {
+          const d = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+          totalLen += d;
+          dists.push(totalLen);
+        }
+
+        const spacingPx = Math.max(0.8, baseRadius * 2 * brush.spacing);
+
+        // Single tap dot
+        if (points.length === 1 || totalLen < 0.5) {
+          const symPts = getSymmetryPoints(points[0]);
+          const tapRad = (state.forceFade && brush.taper) ? Math.max(1, baseRadius * 0.4) : baseRadius;
+          symPts.forEach(sp => drawBrushDab(strokeCtx, sp.x, sp.y, tapRad, color, brush));
+          return;
+        }
+
+        let walked = 0;
+        for (let i = 1; i < points.length; i++) {
+          const p0 = points[i - 1];
+          const p1 = points[i];
+          const segLen = dists[i] - dists[i - 1];
+          if (segLen <= 0) continue;
+
+          while (walked <= dists[i]) {
+            const t = (walked - dists[i - 1]) / segLen;
+            const x = p0.x + (p1.x - p0.x) * t;
+            const y = p0.y + (p1.y - p0.y) * t;
+            const progress = totalLen > 0 ? walked / totalLen : 0.5;
+
+            // Compute taper multiplier from Force Fade
+            let taperMult = 1.0;
+            if (state.forceFade && brush.taper && totalLen > 12) {
+              const startZone = state.fadeStart * 0.45;
+              const endZone = state.fadeEnd * 0.45;
+              if (startZone > 0 && progress < startZone) {
+                taperMult = Math.min(taperMult, 0.15 + 0.85 * (progress / startZone));
+              }
+              if (endZone > 0 && progress > (1 - endZone)) {
+                taperMult = Math.min(taperMult, 0.15 + 0.85 * ((1 - progress) / endZone));
+              }
+            }
+
+            const symPts = getSymmetryPoints({ x, y });
+            symPts.forEach(sp => drawBrushDab(strokeCtx, sp.x, sp.y, baseRadius * taperMult, color, brush));
+            walked += spacingPx;
+          }
+        }
+      }
+
+      function renderShapeToBuffer(pStart, pEnd, mode) {
+        ensureBufferSizes();
+        strokeCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        const isEraser = state.activeTool === 'eraser';
+        strokeCtx.strokeStyle = isEraser ? '#000000' : state.colorHex;
+        strokeCtx.lineWidth = state.brushSize;
+        strokeCtx.lineCap = 'round';
+        strokeCtx.lineJoin = 'round';
+
+        const symStarts = getSymmetryPoints(pStart);
+        const symEnds = getSymmetryPoints(pEnd);
+
+        for (let i = 0; i < symStarts.length; i++) {
+          const s = symStarts[i];
+          const e = symEnds[i];
+          strokeCtx.beginPath();
+          if (mode === 'line') {
+            strokeCtx.moveTo(s.x, s.y);
+            strokeCtx.lineTo(e.x, e.y);
+          } else if (mode === 'rect') {
+            strokeCtx.strokeRect(s.x, s.y, e.x - s.x, e.y - s.y);
+          } else if (mode === 'circle') {
+            const rx = Math.abs(e.x - s.x) / 2;
+            const ry = Math.abs(e.y - s.y) / 2;
+            const cx = (s.x + e.x) / 2;
+            const cy = (s.y + e.y) / 2;
+            strokeCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          }
+          strokeCtx.stroke();
+        }
+      }
+
+      function applyMasksToStrokeBuffer(layer) {
+        // Apply Active Selection Mask
+        if (state.hasSelection && state.selectionMaskCanvas) {
+          strokeCtx.globalCompositeOperation = 'destination-in';
+          strokeCtx.drawImage(state.selectionMaskCanvas, 0, 0);
+          strokeCtx.globalCompositeOperation = 'source-over';
+        }
+        // Apply Alpha Lock
+        if (layer.alphaLock) {
+          strokeCtx.globalCompositeOperation = 'destination-in';
+          strokeCtx.drawImage(layer.canvas, 0, 0);
+          strokeCtx.globalCompositeOperation = 'source-over';
+        }
+        // Apply Clipping Mask (clips to layer directly below)
+        if (layer.clipping && state.activeLayerIndex > 0) {
+          const baseLayer = state.layers[state.activeLayerIndex - 1];
+          strokeCtx.globalCompositeOperation = 'destination-in';
+          strokeCtx.drawImage(baseLayer.canvas, 0, 0);
+          strokeCtx.globalCompositeOperation = 'source-over';
+        }
+      }
+
+      function updateLivePreview() {
+        previewCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        previewCtx.save();
+        previewCtx.globalAlpha = state.brushOpacity;
+        previewCtx.drawImage(strokeBuffer, 0, 0);
+        previewCtx.restore();
+      }
+
+      function commitStrokeBufferToActiveLayer() {
+        const layer = getActiveLayer();
+        if (!layer) return;
+
+        applyMasksToStrokeBuffer(layer);
+
+        layer.ctx.save();
+        layer.ctx.globalAlpha = state.brushOpacity;
+        if (state.activeTool === 'eraser') {
+          layer.ctx.globalCompositeOperation = 'destination-out';
+        } else {
+          layer.ctx.globalCompositeOperation = 'source-over';
+        }
+        layer.ctx.drawImage(strokeBuffer, 0, 0);
+        layer.ctx.restore();
+
+        previewCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        strokeCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        updateLayersUI();
+        pushHistorySnapshot();
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                       9. SMUDGE & BLUR TOOL ENGINE                         */
+      /* -------------------------------------------------------------------------- */
+      let smudgeSampleCanvas = document.createElement('canvas');
+      let smudgeSampleCtx = smudgeSampleCanvas.getContext('2d');
+
+      function applySmudgeOrBlurStep(layer, x, y, prevX, prevY, isBlur) {
+        const r = Math.max(4, Math.round(state.brushSize / 2));
+        const d = r * 2;
+        if (smudgeSampleCanvas.width !== d) {
+          smudgeSampleCanvas.width = d;
+          smudgeSampleCanvas.height = d;
+        }
+
+        const symPts = getSymmetryPoints({ x, y });
+        const prevSymPts = getSymmetryPoints({ x: prevX, y: prevY });
+
+        symPts.forEach((pt, idx) => {
+          const pPt = prevSymPts[idx] || pt;
+          smudgeSampleCtx.clearRect(0, 0, d, d);
+          smudgeSampleCtx.save();
+          smudgeSampleCtx.beginPath();
+          smudgeSampleCtx.arc(r, r, r, 0, Math.PI * 2);
+          smudgeSampleCtx.clip();
+
+          if (isBlur) {
+            smudgeSampleCtx.filter = `blur(${Math.max(2, Math.round(r * 0.35))}px)`;
+            smudgeSampleCtx.drawImage(layer.canvas, pt.x - r, pt.y - r, d, d, 0, 0, d, d);
+          } else {
+            // Sample from previous point and stamp toward current point
+            smudgeSampleCtx.drawImage(layer.canvas, pPt.x - r, pPt.y - r, d, d, 0, 0, d, d);
+          }
+          smudgeSampleCtx.restore();
+
+          layer.ctx.save();
+          layer.ctx.globalAlpha = isBlur ? 0.55 * state.brushOpacity : 0.45 * state.brushOpacity;
+          if (layer.alphaLock) {
+            layer.ctx.globalCompositeOperation = 'source-atop';
+          }
+          layer.ctx.drawImage(smudgeSampleCanvas, pt.x - r, pt.y - r);
+          layer.ctx.restore();
+        });
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                     10. BUCKET FLOOD FILL & MAGIC WAND                     */
+      /* -------------------------------------------------------------------------- */
+      function floodFillAt(startX, startY, mode = 'bucket') {
+        const layer = getActiveLayer();
+        if (!layer) return;
+
+        const x0 = Math.floor(startX);
+        const y0 = Math.floor(startY);
+        const w = state.canvasWidth;
+        const h = state.canvasHeight;
+        if (x0 < 0 || y0 < 0 || x0 >= w || y0 >= h) return;
+
+        const imgData = layer.ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        const startIdx = (y0 * w + x0) * 4;
+        const sr = data[startIdx];
+        const sg = data[startIdx + 1];
+        const sb = data[startIdx + 2];
+        const sa = data[startIdx + 3];
+
+        const fillRgb = hexToRgb(state.colorHex);
+        const fillAlpha = Math.round(state.brushOpacity * 255);
+        const tolerance = 32;
+
+        if (mode === 'bucket' &&
+            Math.abs(sr - fillRgb.r) < 3 &&
+            Math.abs(sg - fillRgb.g) < 3 &&
+            Math.abs(sb - fillRgb.b) < 3 &&
+            Math.abs(sa - fillAlpha) < 3) {
+          return;
+        }
+
+        const visited = new Uint8Array(w * h);
+        const stack = [x0, y0];
+        visited[y0 * w + x0] = 1;
+
+        let maskData = null;
+        if (mode === 'wand') {
+          if (!state.selectionMaskCanvas) {
+            state.selectionMaskCanvas = document.createElement('canvas');
+            state.selectionMaskCanvas.width = w;
+            state.selectionMaskCanvas.height = h;
+          }
+          const mCtx = state.selectionMaskCanvas.getContext('2d');
+          mCtx.clearRect(0, 0, w, h);
+          maskData = mCtx.createImageData(w, h);
+        }
+
+        function matches(idx) {
+          return (
+            Math.abs(data[idx] - sr) <= tolerance &&
+            Math.abs(data[idx + 1] - sg) <= tolerance &&
+            Math.abs(data[idx + 2] - sb) <= tolerance &&
+            Math.abs(data[idx + 3] - sa) <= tolerance
+          );
+        }
+
+        while (stack.length > 0) {
+          const y = stack.pop();
+          const x = stack.pop();
+          const pos = y * w + x;
+          const idx = pos * 4;
+
+          if (mode === 'bucket') {
+            if (!layer.alphaLock || data[idx + 3] > 0) {
+              data[idx] = fillRgb.r;
+              data[idx + 1] = fillRgb.g;
+              data[idx + 2] = fillRgb.b;
+              data[idx + 3] = layer.alphaLock ? data[idx + 3] : fillAlpha;
+            }
+          } else if (mode === 'wand') {
+            maskData.data[idx] = 0;
+            maskData.data[idx + 1] = 168;
+            maskData.data[idx + 2] = 255;
+            maskData.data[idx + 3] = 255;
+          }
+
+          const neighbors = [
+            [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]
+          ];
+          for (let i = 0; i < 4; i++) {
+            const nx = neighbors[i][0];
+            const ny = neighbors[i][1];
+            if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
+              const nPos = ny * w + nx;
+              if (!visited[nPos] && matches(nPos * 4)) {
+                visited[nPos] = 1;
+                stack.push(nx, ny);
+              }
+            }
+          }
+        }
+
+        if (mode === 'bucket') {
+          layer.ctx.putImageData(imgData, 0, 0);
+          updateLayersUI();
+          pushHistorySnapshot();
+          showToast('Bucket Filled');
+        } else if (mode === 'wand') {
+          state.selectionMaskCanvas.getContext('2d').putImageData(maskData, 0, 0);
+          state.hasSelection = true;
+          state.selectionPath = null;
+          document.getElementById('selectionBadge').classList.remove('hidden');
+          renderOverlayIndicators();
+          showToast('Magic Wand Selected');
+        }
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                     11. EYEDROPPER (COMPOSITED SAMPLE)                     */
+      /* -------------------------------------------------------------------------- */
+      function pickColorAtCanvasPoint(x, y) {
+        const px = Math.floor(x);
+        const py = Math.floor(y);
+        if (px < 0 || py < 0 || px >= state.canvasWidth || py >= state.canvasHeight) return;
+
+        // Composite visible layers at single pixel
+        const sampleCanvas = document.createElement('canvas');
+        sampleCanvas.width = 1;
+        sampleCanvas.height = 1;
+        const sCtx = sampleCanvas.getContext('2d');
+
+        if (state.backgroundMode !== 'transparent') {
+          sCtx.fillStyle = state.backgroundMode;
+          sCtx.fillRect(0, 0, 1, 1);
+        }
+
+        state.layers.forEach(l => {
+          if (!l.visible) return;
+          sCtx.save();
+          sCtx.globalAlpha = l.opacity;
+          sCtx.globalCompositeOperation = l.blendMode;
+          sCtx.drawImage(l.canvas, px, py, 1, 1, 0, 0, 1, 1);
+          sCtx.restore();
+        });
+
+        const pixel = sCtx.getImageData(0, 0, 1, 1).data;
+        if (pixel[3] === 0) {
+          setColorFromHex('#ffffff');
+        } else {
+          const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+          setColorFromHex(hex);
+        }
+        showToast(`Picked ${state.colorHex.toUpperCase()}`);
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*               12. OVERLAY RULERS & SELECTION VISUALIZATION                 */
+      /* -------------------------------------------------------------------------- */
+      let antsOffset = 0;
+
+      function renderOverlayIndicators() {
+        ensureBufferSizes();
+        overlayCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+
+        // 1. Draw Selection Tint & Dashed Outline
+        if (state.hasSelection) {
+          if (state.selectionMaskCanvas) {
+            overlayCtx.save();
+            overlayCtx.globalAlpha = 0.18;
+            overlayCtx.drawImage(state.selectionMaskCanvas, 0, 0);
+            overlayCtx.restore();
+          }
+          if (state.selectionPath && state.selectionPath.length > 1) {
+            overlayCtx.save();
+            overlayCtx.strokeStyle = '#ffffff';
+            overlayCtx.lineWidth = 2 / state.zoom;
+            overlayCtx.setLineDash([6 / state.zoom, 6 / state.zoom]);
+            overlayCtx.lineDashOffset = -antsOffset;
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(state.selectionPath[0].x, state.selectionPath[0].y);
+            for (let i = 1; i < state.selectionPath.length; i++) {
+              overlayCtx.lineTo(state.selectionPath[i].x, state.selectionPath[i].y);
+            }
+            overlayCtx.closePath();
+            overlayCtx.stroke();
+
+            overlayCtx.strokeStyle = '#00a8ff';
+            overlayCtx.lineDashOffset = -antsOffset + (6 / state.zoom);
+            overlayCtx.stroke();
+            overlayCtx.restore();
+          }
+        }
+
+        // 2. Draw Symmetry Rulers
+        if (state.rulerType !== 'none') {
+          const cx = state.rulerCenter.x;
+          const cy = state.rulerCenter.y;
+          const diag = Math.hypot(state.canvasWidth, state.canvasHeight);
+
+          overlayCtx.save();
+          overlayCtx.strokeStyle = 'rgba(0, 168, 255, 0.75)';
+          overlayCtx.lineWidth = 2 / state.zoom;
+
+          if (state.rulerType === 'vertical') {
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(cx, 0);
+            overlayCtx.lineTo(cx, state.canvasHeight);
+            overlayCtx.stroke();
+          } else if (state.rulerType === 'horizontal') {
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(0, cy);
+            overlayCtx.lineTo(state.canvasWidth, cy);
+            overlayCtx.stroke();
+          } else if (state.rulerType === 'kaleidoscope') {
+            const step = (Math.PI * 2) / state.kaleidoDivisions;
+            for (let i = 0; i < state.kaleidoDivisions; i++) {
+              const angle = i * step;
+              overlayCtx.beginPath();
+              overlayCtx.moveTo(cx, cy);
+              overlayCtx.lineTo(cx + Math.cos(angle) * diag, cy + Math.sin(angle) * diag);
+              overlayCtx.stroke();
+            }
+          }
+
+          // Center handle node
+          overlayCtx.fillStyle = '#00a8ff';
+          overlayCtx.beginPath();
+          overlayCtx.arc(cx, cy, 6 / state.zoom, 0, Math.PI * 2);
+          overlayCtx.fill();
+          overlayCtx.strokeStyle = '#ffffff';
+          overlayCtx.lineWidth = 2 / state.zoom;
+          overlayCtx.stroke();
+          overlayCtx.restore();
+        }
+      }
+
+      setInterval(() => {
+        if (state.hasSelection && state.selectionPath) {
+          antsOffset = (antsOffset + 1) % 24;
+          renderOverlayIndicators();
+        }
+      }, 90);
+
+      /* -------------------------------------------------------------------------- */
+      /*                     13. POINTER / TOUCH CANVAS EVENTS                      */
+      /* -------------------------------------------------------------------------- */
+      let activePointers = new Map();
+      let initialPinchDist = null;
+      let initialPinchZoom = 1;
+      let initialPinchCenter = null;
+
+      viewport.addEventListener('pointerdown', (e) => {
+        // Ignore clicks on floating UI elements
+        if (e.target.closest('header, footer, aside, button, input, select, #brushDrawer, #colorDrawer, #toolDrawer, #transformBar, #textToolModal, #canvasResizeModal, .v-slider-track')) {
+          return;
+        }
+
+        // Close open popovers when touching canvas
+        closeAllPopovers();
+
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        viewport.setPointerCapture(e.pointerId);
+
+        // Two-finger pinch-zoom & pan on touchscreens
+        if (activePointers.size === 2) {
+          state.isDrawing = false;
+          previewCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+          const pts = Array.from(activePointers.values());
+          initialPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          initialPinchZoom = state.zoom;
+          initialPinchCenter = {
+            x: (pts[0].x + pts[1].x) / 2,
+            y: (pts[0].y + pts[1].y) / 2
+          };
+          return;
+        }
+
+        // Middle mouse button or Spacebar pan
+        if (e.button === 1 || state.isSpacePressed) {
+          state.isPanning = true;
+          state.panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+          return;
+        }
+
+        const pt = screenToCanvas(e.clientX, e.clientY);
+
+        // Eyedropper or Alt+Click
+        if (state.activeTool === 'eyedropper' || e.altKey) {
+          pickColorAtCanvasPoint(pt.x, pt.y);
+          if (state.activeTool === 'eyedropper') {
+            setActiveTool(state.previousTool || 'brush');
+          }
+          return;
+        }
+
+        // Bucket Fill
+        if (state.activeTool === 'bucket') {
+          floodFillAt(pt.x, pt.y, 'bucket');
+          return;
+        }
+
+        // Magic Wand Selection
+        if (state.activeTool === 'wand') {
+          floodFillAt(pt.x, pt.y, 'wand');
+          return;
+        }
+
+        // Text Tool
+        if (state.activeTool === 'text') {
+          state.textClickPos = pt;
+          document.getElementById('textToolModal').classList.remove('hidden');
+          document.getElementById('textInputField').focus();
+          return;
+        }
+
+        // Transform Tool
+        if (state.activeTool === 'transform') {
+          state.transformDragStart = { x: pt.x - state.transformOffset.x, y: pt.y - state.transformOffset.y };
+          return;
+        }
+
+        // Lasso Selection
+        if (state.activeTool === 'lasso') {
+          state.isDrawing = true;
+          state.selectionPath = [pt];
+          return;
+        }
+
+        // Polyline Shape Mode
+        if (state.shapeMode === 'polyline' && (state.activeTool === 'brush' || state.activeTool === 'eraser')) {
+          state.polylinePoints.push(pt);
+          renderStrokePointsToBuffer(state.polylinePoints);
+          updateLivePreview();
+          return;
+        }
+
+        // Freehand / Shape Drawing (Brush, Eraser, Smudge, Blur)
+        const layer = getActiveLayer();
+        if (!layer || !layer.visible) {
+          showToast('Active layer is hidden');
+          return;
+        }
+
+        state.isDrawing = true;
+        state.rawPoints = [pt];
+        state.stabilizedPoint = { x: pt.x, y: pt.y };
+
+        if (state.activeTool === 'brush' || state.activeTool === 'eraser') {
+          if (state.shapeMode === 'freehand') {
+            renderStrokePointsToBuffer(state.rawPoints);
+            updateLivePreview();
+          }
+        }
+      });
+
+      viewport.addEventListener('pointermove', (e) => {
+        // Update floating brush size ring on desktop mouse hover
+        if (e.pointerType === 'mouse' && (state.activeTool === 'brush' || state.activeTool === 'eraser')) {
+          const diam = Math.max(4, state.brushSize * state.zoom);
+          brushCursor.style.display = 'block';
+          brushCursor.style.width = `${diam}px`;
+          brushCursor.style.height = `${diam}px`;
+          brushCursor.style.left = `${e.clientX}px`;
+          brushCursor.style.top = `${e.clientY}px`;
+        } else {
+          brushCursor.style.display = 'none';
+        }
+
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // Handle Two-Finger Pinch Zoom & Pan
+        if (activePointers.size === 2 && initialPinchDist) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const center = {
+            x: (pts[0].x + pts[1].x) / 2,
+            y: (pts[0].y + pts[1].y) / 2
+          };
+          const factor = (dist / initialPinchDist) * (initialPinchZoom / state.zoom);
+          zoomAtPoint(factor, center.x, center.y);
+          state.panX += center.x - initialPinchCenter.x;
+          state.panY += center.y - initialPinchCenter.y;
+          initialPinchCenter = center;
+          updateStageTransform();
+          return;
+        }
+
+        if (state.isPanning) {
+          state.panX = e.clientX - state.panStart.x;
+          state.panY = e.clientY - state.panStart.y;
+          updateStageTransform();
+          return;
+        }
+
+        const pt = screenToCanvas(e.clientX, e.clientY);
+
+        // Transform drag
+        if (state.activeTool === 'transform' && state.transformDragStart) {
+          state.transformOffset = {
+            x: pt.x - state.transformDragStart.x,
+            y: pt.y - state.transformDragStart.y
+          };
+          renderTransformPreview();
+          return;
+        }
+
+        if (!state.isDrawing) return;
+
+        // Lasso selection drag
+        if (state.activeTool === 'lasso') {
+          state.selectionPath.push(pt);
+          state.hasSelection = true;
+          renderOverlayIndicators();
+          return;
+        }
+
+        // Stabilizer smoothing (exponential moving average)
+        const stabFactor = state.stabilizer / 11; // 0 .. 0.91
+        const smoothX = state.stabilizedPoint.x * stabFactor + pt.x * (1 - stabFactor);
+        const smoothY = state.stabilizedPoint.y * stabFactor + pt.y * (1 - stabFactor);
+        const prevPt = { ...state.stabilizedPoint };
+        state.stabilizedPoint = { x: smoothX, y: smoothY };
+
+        if (state.activeTool === 'smudge' || state.activeTool === 'blur') {
+          const layer = getActiveLayer();
+          applySmudgeOrBlurStep(layer, smoothX, smoothY, prevPt.x, prevPt.y, state.activeTool === 'blur');
+          return;
+        }
+
+        if (state.activeTool === 'brush' || state.activeTool === 'eraser') {
+          if (state.shapeMode === 'freehand') {
+            state.rawPoints.push({ x: smoothX, y: smoothY });
+            renderStrokePointsToBuffer(state.rawPoints);
+            updateLivePreview();
+          } else if (state.shapeMode !== 'polyline') {
+            renderShapeToBuffer(state.rawPoints[0], pt, state.shapeMode);
+            updateLivePreview();
+          }
+        }
+      });
+
+      viewport.addEventListener('pointerup', (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) {
+          initialPinchDist = null;
+        }
+
+        if (state.isPanning) {
+          state.isPanning = false;
+          return;
+        }
+
+        if (state.activeTool === 'transform') {
+          state.transformDragStart = null;
+          return;
+        }
+
+        if (!state.isDrawing) return;
+        state.isDrawing = false;
+
+        if (state.activeTool === 'lasso') {
+          finalizeLassoSelection();
+          return;
+        }
+
+        if (state.activeTool === 'smudge' || state.activeTool === 'blur') {
+          updateLayersUI();
+          pushHistorySnapshot();
+          return;
+        }
+
+        if (state.activeTool === 'brush' || state.activeTool === 'eraser') {
+          if (state.shapeMode !== 'polyline') {
+            commitStrokeBufferToActiveLayer();
+          }
+        }
+      });
+
+      viewport.addEventListener('dblclick', () => {
+        if (state.shapeMode === 'polyline' && state.polylinePoints.length > 1) {
+          commitStrokeBufferToActiveLayer();
+          state.polylinePoints = [];
+        }
+      });
+
+      // Mouse Wheel Zoom
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.88;
+        zoomAtPoint(factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      function finalizeLassoSelection() {
+        if (!state.selectionPath || state.selectionPath.length < 3) {
+          clearSelection();
+          return;
+        }
+        if (!state.selectionMaskCanvas) {
+          state.selectionMaskCanvas = document.createElement('canvas');
+        }
+        state.selectionMaskCanvas.width = state.canvasWidth;
+        state.selectionMaskCanvas.height = state.canvasHeight;
+        const mCtx = state.selectionMaskCanvas.getContext('2d');
+        mCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        mCtx.fillStyle = '#00a8ff';
+        mCtx.beginPath();
+        mCtx.moveTo(state.selectionPath[0].x, state.selectionPath[0].y);
+        for (let i = 1; i < state.selectionPath.length; i++) {
+          mCtx.lineTo(state.selectionPath[i].x, state.selectionPath[i].y);
+        }
+        mCtx.closePath();
+        mCtx.fill();
+
+        state.hasSelection = true;
+        document.getElementById('selectionBadge').classList.remove('hidden');
+        renderOverlayIndicators();
+        setActiveTool('brush');
+        showToast('Selection Area Created');
+      }
+
+      function clearSelection() {
+        state.hasSelection = false;
+        state.selectionPath = null;
+        if (state.selectionMaskCanvas) {
+          state.selectionMaskCanvas.getContext('2d').clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        }
+        document.getElementById('selectionBadge').classList.add('hidden');
+        renderOverlayIndicators();
+      }
+
+      function invertSelection() {
+        if (!state.hasSelection || !state.selectionMaskCanvas) {
+          showToast('No active selection to invert');
+          return;
+        }
+        const mCtx = state.selectionMaskCanvas.getContext('2d');
+        mCtx.save();
+        mCtx.globalCompositeOperation = 'source-out';
+        mCtx.fillStyle = '#00a8ff';
+        mCtx.fillRect(0, 0, state.canvasWidth, state.canvasHeight);
+        mCtx.restore();
+        state.selectionPath = null;
+        renderOverlayIndicators();
+        showToast('Selection Area Inverted');
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                       14. TRANSFORM LAYER MODE                             */
+      /* -------------------------------------------------------------------------- */
+      function enterTransformMode() {
+        const layer = getActiveLayer();
+        if (!layer) return;
+        state.previousTool = state.activeTool;
+        state.activeTool = 'transform';
+
+        // Snapshot current layer
+        const snap = document.createElement('canvas');
+        snap.width = state.canvasWidth;
+        snap.height = state.canvasHeight;
+        snap.getContext('2d').drawImage(layer.canvas, 0, 0);
+        state.transformSnapshot = snap;
+        state.transformOffset = { x: 0, y: 0 };
+        state.transformScale = 1.0;
+
+        document.getElementById('transformScaleSlider').value = 100;
+        document.getElementById('transformScaleVal').textContent = '100%';
+        document.getElementById('transformBar').classList.remove('hidden');
+        document.getElementById('btnTransformTool').classList.add('bg-ibis-accent', 'text-white');
+      }
+
+      function renderTransformPreview() {
+        const layer = getActiveLayer();
+        if (!layer || !state.transformSnapshot) return;
+        const w = state.canvasWidth;
+        const h = state.canvasHeight;
+        const sw = w * state.transformScale;
+        const sh = h * state.transformScale;
+        const dx = (w - sw) / 2 + state.transformOffset.x;
+        const dy = (h - sh) / 2 + state.transformOffset.y;
+
+        layer.ctx.clearRect(0, 0, w, h);
+        layer.ctx.drawImage(state.transformSnapshot, dx, dy, sw, sh);
+      }
+
+      function exitTransformMode(apply) {
+        const layer = getActiveLayer();
+        if (layer && state.transformSnapshot) {
+          if (!apply) {
+            layer.ctx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+            layer.ctx.drawImage(state.transformSnapshot, 0, 0);
+          } else {
+            updateLayersUI();
+            pushHistorySnapshot();
+            showToast('Layer Transformed');
+          }
+        }
+        state.transformSnapshot = null;
+        document.getElementById('transformBar').classList.add('hidden');
+        document.getElementById('btnTransformTool').classList.remove('bg-ibis-accent', 'text-white');
+        setActiveTool('brush');
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                   15. LEFT FLOATING VERTICAL SLIDERS                       */
+      /* -------------------------------------------------------------------------- */
+      function updateBrushSizeUI(size) {
+        state.brushSize = Math.max(1, Math.min(200, Math.round(size)));
+        // Logarithmic-like mapping for comfortable low-end control
+        const norm = Math.pow((state.brushSize - 1) / 199, 0.55);
+        const pct = Math.round(norm * 100);
+
+        document.getElementById('vSliderSizeFill').style.height = `${pct}%`;
+        document.getElementById('vSliderSizeKnob').style.bottom = `${pct}%`;
+        document.getElementById('drawerBrushSize').value = state.brushSize;
+        document.getElementById('drawerBrushSizeVal').textContent = `${state.brushSize}px`;
+        renderBrushStrokePreview();
+      }
+
+      function updateBrushOpacityUI(opacFloat) {
+        state.brushOpacity = Math.max(0.01, Math.min(1.0, opacFloat));
+        const pct = Math.round(state.brushOpacity * 100);
+
+        document.getElementById('vSliderOpacityFill').style.height = `${pct}%`;
+        document.getElementById('vSliderOpacityKnob').style.bottom = `${pct}%`;
+        document.getElementById('drawerBrushOpacity').value = pct;
+        document.getElementById('drawerBrushOpacityVal').textContent = `${pct}%`;
+        renderBrushStrokePreview();
+      }
+
+      function bindVerticalSlider(elementId, onPercentChange, onFormatBubble) {
+        const el = document.getElementById(elementId);
+        const bubble = document.getElementById('sliderBubble');
+
+        function handleMove(clientY) {
+          const rect = el.getBoundingClientRect();
+          const pad = 14;
+          const usableH = rect.height - pad * 2;
+          const relY = rect.bottom - pad - clientY;
+          const pct = Math.max(0, Math.min(1, relY / usableH));
+          onPercentChange(pct);
+          bubble.textContent = onFormatBubble();
+          bubble.classList.remove('opacity-0');
+        }
+
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          el.setPointerCapture(e.pointerId);
+          handleMove(e.clientY);
+        });
+        el.addEventListener('pointermove', (e) => {
+          if (el.hasPointerCapture(e.pointerId)) {
+            handleMove(e.clientY);
+          }
+        });
+        el.addEventListener('pointerup', (e) => {
+          if (el.hasPointerCapture(e.pointerId)) {
+            el.releasePointerCapture(e.pointerId);
+            bubble.classList.add('opacity-0');
+          }
+        });
+      }
+
+      bindVerticalSlider(
+        'vSliderSize',
+        (pct) => {
+          const size = 1 + Math.round(Math.pow(pct, 1 / 0.55) * 199);
+          updateBrushSizeUI(size);
+        },
+        () => `${state.brushSize} px`
+      );
+
+      bindVerticalSlider(
+        'vSliderOpacity',
+        (pct) => {
+          updateBrushOpacityUI(Math.max(0.01, pct));
+        },
+        () => `${Math.round(state.brushOpacity * 100)}%`
+      );
+
+      /* -------------------------------------------------------------------------- */
+      /*                   16. COLOR WHEEL & SWATCHES ENGINE                        */
+      /* -------------------------------------------------------------------------- */
+      const wheelCanvas = document.getElementById('colorWheelCanvas');
+      const wheelCtx = wheelCanvas.getContext('2d');
+
+      function drawColorWheel() {
+        const size = 210;
+        const cx = size / 2;
+        const cy = size / 2;
+        const outerR = 100;
+        const innerR = 78;
+        wheelCtx.clearRect(0, 0, size, size);
+
+        // Outer Hue Ring
+        for (let angle = 0; angle < 360; angle += 1) {
+          const start = ((angle - 1.5) * Math.PI) / 180;
+          const end = ((angle + 1.5) * Math.PI) / 180;
+          wheelCtx.beginPath();
+          wheelCtx.arc(cx, cy, (outerR + innerR) / 2, start, end);
+          wheelCtx.strokeStyle = `hsl(${angle}, 100%, 50%)`;
+          wheelCtx.lineWidth = outerR - innerR;
+          wheelCtx.stroke();
+        }
+
+        // Hue Marker on Ring
+        const hueRad = (state.hue * Math.PI) / 180;
+        const markerR = (outerR + innerR) / 2;
+        const hx = cx + Math.cos(hueRad) * markerR;
+        const hy = cy + Math.sin(hueRad) * markerR;
+        wheelCtx.beginPath();
+        wheelCtx.arc(hx, hy, 7, 0, Math.PI * 2);
+        wheelCtx.strokeStyle = '#ffffff';
+        wheelCtx.lineWidth = 2.5;
+        wheelCtx.stroke();
+
+        // Inner Saturation/Brightness Square (ibis Paint X signature wheel-with-square)
+        const sqHalf = Math.floor(innerR * 0.68);
+        const sqSize = sqHalf * 2;
+        const sqLeft = cx - sqHalf;
+        const sqTop = cy - sqHalf;
+
+        // Base Hue Fill
+        wheelCtx.fillStyle = `hsl(${state.hue}, 100%, 50%)`;
+        wheelCtx.fillRect(sqLeft, sqTop, sqSize, sqSize);
+
+        // White Horizontal Gradient (Saturation)
+        const satGrad = wheelCtx.createLinearGradient(sqLeft, sqTop, sqLeft + sqSize, sqTop);
+        satGrad.addColorStop(0, '#ffffff');
+        satGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        wheelCtx.fillStyle = satGrad;
+        wheelCtx.fillRect(sqLeft, sqTop, sqSize, sqSize);
+
+        // Black Vertical Gradient (Brightness)
+        const briGrad = wheelCtx.createLinearGradient(sqLeft, sqTop, sqLeft, sqTop + sqSize);
+        briGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        briGrad.addColorStop(1, '#000000');
+        wheelCtx.fillStyle = briGrad;
+        wheelCtx.fillRect(sqLeft, sqTop, sqSize, sqSize);
+
+        // SB Cursor Indicator
+        const sx = sqLeft + (state.sat / 100) * sqSize;
+        const sy = sqTop + (1 - state.bri / 100) * sqSize;
+        wheelCtx.beginPath();
+        wheelCtx.arc(sx, sy, 6, 0, Math.PI * 2);
+        wheelCtx.strokeStyle = state.bri > 50 && state.sat < 50 ? '#000000' : '#ffffff';
+        wheelCtx.lineWidth = 2;
+        wheelCtx.stroke();
+      }
+
+      function syncColorUI() {
+        state.colorHex = hsbToHex(state.hue, state.sat, state.bri);
+        document.getElementById('bottomColorSwatch').style.backgroundColor = state.colorHex;
+        document.getElementById('colorPreviewCurrent').style.backgroundColor = state.colorHex;
+        document.getElementById('colorHexDisplay').textContent = state.colorHex.toUpperCase();
+
+        document.getElementById('sliderHue').value = state.hue;
+        document.getElementById('valHue').textContent = `${state.hue}°`;
+        document.getElementById('sliderSat').value = state.sat;
+        document.getElementById('valSat').textContent = `${state.sat}%`;
+        document.getElementById('sliderBri').value = state.bri;
+        document.getElementById('valBri').textContent = `${state.bri}%`;
+
+        drawColorWheel();
+        renderBrushStrokePreview();
+      }
+
+      function setColorFromHex(hex) {
+        const rgb = hexToRgb(hex);
+        const hsb = rgbToHsb(rgb.r, rgb.g, rgb.b);
+        state.hue = hsb.h;
+        state.sat = hsb.s;
+        state.bri = hsb.b;
+        syncColorUI();
+      }
+
+      let wheelDragMode = null; // 'ring' | 'square'
+      wheelCanvas.addEventListener('pointerdown', (e) => {
+        const rect = wheelCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left - 105;
+        const y = e.clientY - rect.top - 105;
+        const dist = Math.hypot(x, y);
+        if (dist >= 75 && dist <= 104) {
+          wheelDragMode = 'ring';
+        } else {
+          wheelDragMode = 'square';
+        }
+        wheelCanvas.setPointerCapture(e.pointerId);
+        handleWheelPointer(e);
+      });
+
+      wheelCanvas.addEventListener('pointermove', (e) => {
+        if (wheelDragMode) handleWheelPointer(e);
+      });
+
+      wheelCanvas.addEventListener('pointerup', (e) => {
+        wheelDragMode = null;
+        if (wheelCanvas.hasPointerCapture(e.pointerId)) {
+          wheelCanvas.releasePointerCapture(e.pointerId);
+        }
+      });
+
+      function handleWheelPointer(e) {
+        const rect = wheelCanvas.getBoundingClientRect();
+        const cx = 105, cy = 105;
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        if (wheelDragMode === 'ring') {
+          let deg = Math.round((Math.atan2(py - cy, px - cx) * 180) / Math.PI);
+          if (deg < 0) deg += 360;
+          state.hue = deg;
+        } else if (wheelDragMode === 'square') {
+          const sqHalf = Math.floor(78 * 0.68);
+          const sqSize = sqHalf * 2;
+          const sqLeft = cx - sqHalf;
+          const sqTop = cy - sqHalf;
+          const s = Math.max(0, Math.min(1, (px - sqLeft) / sqSize));
+          const b = Math.max(0, Math.min(1, 1 - (py - sqTop) / sqSize));
+          state.sat = Math.round(s * 100);
+          state.bri = Math.round(b * 100);
+        }
+        syncColorUI();
+      }
+
+      function renderSwatches() {
+        const grid = document.getElementById('swatchesGrid');
+        grid.innerHTML = '';
+        state.swatches.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.className = 'w-7 h-7 rounded-lg border border-white/25 hover:scale-110 transition shadow-xs';
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => setColorFromHex(hex));
+          grid.appendChild(btn);
+        });
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                   17. BRUSH LIBRARY & STROKE PREVIEW                       */
+      /* -------------------------------------------------------------------------- */
+      function renderBrushList() {
+        const container = document.getElementById('brushListContainer');
+        container.innerHTML = '';
+        BRUSH_PRESETS.forEach(brush => {
+          const isSelected = brush.id === state.brushId;
+          const btn = document.createElement('button');
+          btn.className = `w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition ${
+            isSelected
+              ? 'bg-ibis-accent/20 border-ibis-accent text-white'
+              : 'bg-ibis-card/60 border-transparent hover:bg-ibis-hover text-ibis-text'
+          }`;
+          btn.innerHTML = `
+            <div>
+              <div class="text-xs font-semibold">${brush.name}</div>
+              <div class="text-[10px] text-ibis-muted">Hardness ${Math.round(brush.hardness * 100)}% • Opacity ${Math.round(brush.opacityMult * 100)}%</div>
+            </div>
+            ${isSelected ? '<span class="w-2 h-2 rounded-full bg-ibis-accent"></span>' : ''}
+          `;
+          btn.addEventListener('click', () => {
+            state.brushId = brush.id;
+            document.getElementById('bottomBrushName').textContent = brush.name;
+            document.getElementById('selectedBrushNameHeader').textContent = brush.name;
+            renderBrushList();
+            renderBrushStrokePreview();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderBrushStrokePreview() {
+        const pCanvas = document.getElementById('brushPreviewCanvas');
+        const pCtx = pCanvas.getContext('2d');
+        pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+
+        const brush = getActiveBrush();
+        const previewRadius = Math.min(18, Math.max(2, state.brushSize / 2));
+        const steps = 90;
+
+        pCtx.save();
+        pCtx.globalAlpha = state.brushOpacity;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = 24 + t * (pCanvas.width - 48);
+          const y = pCanvas.height / 2 + Math.sin(t * Math.PI * 2) * 12;
+
+          let taper = 1.0;
+          if (state.forceFade && brush.taper) {
+            if (t < 0.25) taper = 0.15 + 0.85 * (t / 0.25);
+            if (t > 0.75) taper = 0.15 + 0.85 * ((1 - t) / 0.25);
+          }
+          drawBrushDab(pCtx, x, y, previewRadius * taper, state.colorHex === '#000000' ? '#ffffff' : state.colorHex, brush);
+        }
+        pCtx.restore();
+      }
+
+      /* -------------------------------------------------------------------------- */
+      /*                       18. TOOL & UI EVENT BINDINGS                         */
+      /* -------------------------------------------------------------------------- */
+      const POPOVER_IDS = [
+        'popoverSelection', 'popoverStabilizer', 'popoverRuler', 'popoverCanvas',
+        'layersDrawer', 'brushDrawer', 'colorDrawer', 'toolDrawer'
+      ];
+
+      function closeAllPopovers(exceptId = null) {
+        POPOVER_IDS.forEach(id => {
+          if (id !== exceptId) {
+            document.getElementById(id).classList.add('hidden');
+          }
+        });
+      }
+
+      function togglePopover(id) {
+        const el = document.getElementById(id);
+        const wasHidden = el.classList.contains('hidden');
+        closeAllPopovers(wasHidden ? id : null);
+        if (wasHidden) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      }
+
+      function setActiveTool(toolName) {
+        if (state.activeTool !== 'transform') {
+          state.previousTool = state.activeTool;
+        }
+        state.activeTool = toolName;
+
+        const labels = {
+          brush: 'Brush',
+          eraser: 'Eraser',
+          smudge: 'Smudge',
+          blur: 'Blur',
+          bucket: 'Bucket',
+          text: 'Text',
+          eyedropper: 'Eyedropper',
+          lasso: 'Lasso',
+          wand: 'Magic Wand',
+          transform: 'Transform'
+        };
+        document.getElementById('activeToolLabel').textContent = labels[toolName] || 'Brush';
+
+        // Highlight tool grid buttons
+        document.querySelectorAll('.tool-grid-btn').forEach(btn => {
+          const active = btn.dataset.tool === toolName;
+          btn.classList.toggle('bg-ibis-accent', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-ibis-card', !active);
+        });
+
+        // Highlight quick eraser button
+        const swapBtn = document.getElementById('btnQuickSwapEraser');
+        swapBtn.classList.toggle('border-ibis-accent', toolName === 'eraser');
+        swapBtn.classList.toggle('text-ibis-accent', toolName === 'eraser');
+      }
+
+      // Top Toolbar Popover Toggles
+      document.getElementById('btnSelectionMenu').addEventListener('click', () => togglePopover('popoverSelection'));
+      document.getElementById('btnStabilizerMenu').addEventListener('click', () => togglePopover('popoverStabilizer'));
+      document.getElementById('btnRulerMenu').addEventListener('click', () => togglePopover('popoverRuler'));
+      document.getElementById('btnCanvasMenu').addEventListener('click', () => togglePopover('popoverCanvas'));
+
+      // Bottom Toolbar Toggles
+      document.getElementById('btnToolSwitcher').addEventListener('click', () => togglePopover('toolDrawer'));
+      document.getElementById('btnOpenBrushDrawer').addEventListener('click', () => {
+        togglePopover('brushDrawer');
+        renderBrushStrokePreview();
+      });
+      document.getElementById('btnOpenColorDrawer').addEventListener('click', () => {
+        togglePopover('colorDrawer');
+        drawColorWheel();
+      });
+      document.getElementById('btnOpenLayers').addEventListener('click', () => {
+        togglePopover('layersDrawer');
+        updateLayersUI();
+      });
+
+      document.getElementById('btnCloseBrushDrawer').addEventListener('click', () => closeAllPopovers());
+      document.getElementById('btnCloseColorDrawer').addEventListener('click', () => closeAllPopovers());
+      document.getElementById('btnCloseLayers').addEventListener('click', () => closeAllPopovers());
+
+      // Tool Grid Selection
+      document.querySelectorAll('.tool-grid-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setActiveTool(btn.dataset.tool);
+          closeAllPopovers();
+        });
+      });
+
+      // Quick Swap Brush <-> Eraser
+      document.getElementById('btnQuickSwapEraser').addEventListener('click', () => {
+        if (state.activeTool === 'eraser') {
+          setActiveTool('brush');
+          showToast('Switched to Brush');
+        } else {
+          setActiveTool('eraser');
+          showToast('Switched to Eraser');
+        }
+      });
+
+      // Quick Eyedropper
+      document.getElementById('btnQuickEyedropper').addEventListener('click', () => {
+        setActiveTool('eyedropper');
+        showToast('Tap anywhere on canvas to pick color');
+      });
+
+      // Undo / Redo Buttons
+      document.getElementById('btnUndo').addEventListener('click', () => {
+        if (state.historyIndex > 0) {
+          restoreHistorySnapshot(state.historyIndex - 1);
+          showToast('Undo');
+        }
+      });
+      document.getElementById('btnRedo').addEventListener('click', () => {
+        if (state.historyIndex < state.history.length - 1) {
+          restoreHistorySnapshot(state.historyIndex + 1);
+          showToast('Redo');
+        }
+      });
+
+      // Selection Actions
+      document.querySelectorAll('.sel-tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setActiveTool(btn.dataset.selTool);
+          closeAllPopovers();
+          showToast(btn.dataset.selTool === 'lasso' ? 'Draw Lasso around area' : 'Tap area with Magic Wand');
+        });
+      });
+      document.getElementById('btnInvertSelection').addEventListener('click', () => {
+        invertSelection();
+        closeAllPopovers();
+      });
+      document.getElementById('btnClearSelection').addEventListener('click', () => {
+        clearSelection();
+        closeAllPopovers();
+        showToast('Selection Removed');
+      });
+
+      // Transform Tool
+      document.getElementById('btnTransformTool').addEventListener('click', () => {
+        if (state.activeTool === 'transform') exitTransformMode(true);
+        else enterTransformMode();
+      });
+      document.getElementById('transformScaleSlider').addEventListener('input', (e) => {
+        state.transformScale = Number(e.target.value) / 100;
+        document.getElementById('transformScaleVal').textContent = `${e.target.value}%`;
+        renderTransformPreview();
+      });
+      document.getElementById('btnTransformApply').addEventListener('click', () => exitTransformMode(true));
+      document.getElementById('btnTransformCancel').addEventListener('click', () => exitTransformMode(false));
+
+      // Stabilizer & Force Fade Controls
+      document.getElementById('sliderStabilizer').addEventListener('input', (e) => {
+        state.stabilizer = Number(e.target.value);
+        document.getElementById('stabValText').textContent = state.stabilizer;
+        document.getElementById('stabLevelBadge').textContent = state.stabilizer;
+      });
+      document.getElementById('toggleForceFade').addEventListener('change', (e) => {
+        state.forceFade = e.target.checked;
+        document.getElementById('forceFadeControls').classList.toggle('opacity-40', !state.forceFade);
+        renderBrushStrokePreview();
+      });
+      document.getElementById('sliderFadeStart').addEventListener('input', (e) => {
+        state.fadeStart = Number(e.target.value) / 100;
+        document.getElementById('fadeStartText').textContent = `${e.target.value}%`;
+        renderBrushStrokePreview();
+      });
+      document.getElementById('sliderFadeEnd').addEventListener('input', (e) => {
+        state.fadeEnd = Number(e.target.value) / 100;
+        document.getElementById('fadeEndText').textContent = `${e.target.value}%`;
+        renderBrushStrokePreview();
+      });
+
+      // Shape Modes
+      document.querySelectorAll('.shape-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.shapeMode = btn.dataset.shape;
+          state.polylinePoints = [];
+          previewCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+          document.querySelectorAll('.shape-mode-btn').forEach(b => {
+            const isAct = b === btn;
+            b.classList.toggle('bg-ibis-accent', isAct);
+            b.classList.toggle('text-white', isAct);
+            b.classList.toggle('bg-ibis-card', !isAct);
+          });
+        });
+      });
+
+      // Symmetry Rulers
+      document.querySelectorAll('.ruler-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.rulerType = btn.dataset.ruler;
+          document.querySelectorAll('.ruler-btn').forEach(b => {
+            const isAct = b === btn;
+            b.classList.toggle('bg-ibis-accent', isAct);
+            b.classList.toggle('text-white', isAct);
+            b.classList.toggle('bg-ibis-card', !isAct);
+          });
+          document.getElementById('kaleidoscopeControls').classList.toggle('hidden', state.rulerType !== 'kaleidoscope');
+          renderOverlayIndicators();
+        });
+      });
+      document.getElementById('sliderKaleidoDiv').addEventListener('input', (e) => {
+        state.kaleidoDivisions = Number(e.target.value);
+        document.getElementById('kaleidoDivText').textContent = state.kaleidoDivisions;
+        renderOverlayIndicators();
+      });
+      document.getElementById('btnCenterRuler').addEventListener('click', () => {
+        state.rulerCenter = { x: state.canvasWidth / 2, y: state.canvasHeight / 2 };
+        renderOverlayIndicators();
+        showToast('Ruler Centered');
+      });
+
+      // Canvas Actions (Clear, Flip, Export PNG)
+      function clearActiveLayer() {
+        const layer = getActiveLayer();
+        if (!layer) return;
+        layer.ctx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+        updateLayersUI();
+        pushHistorySnapshot();
+        showToast('Layer Cleared');
+      }
+      document.getElementById('btnClearLayerTop').addEventListener('click', () => {
+        clearActiveLayer();
+        closeAllPopovers();
+      });
+
+      function flipAllLayers(horizontal) {
+        const temp = document.createElement('canvas');
+        temp.width = state.canvasWidth;
+        temp.height = state.canvasHeight;
+        const tCtx = temp.getContext('2d');
+
+        state.layers.forEach(l => {
+          tCtx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+          tCtx.drawImage(l.canvas, 0, 0);
+          l.ctx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+          l.ctx.save();
+          if (horizontal) {
+            l.ctx.translate(state.canvasWidth, 0);
+            l.ctx.scale(-1, 1);
+          } else {
+            l.ctx.translate(0, state.canvasHeight);
+            l.ctx.scale(1, -1);
+          }
+          l.ctx.drawImage(temp, 0, 0);
+          l.ctx.restore();
+        });
+        updateLayersUI();
+        pushHistorySnapshot();
+        showToast(horizontal ? 'Flipped Horizontally' : 'Flipped Vertically');
+      }
+      document.getElementById('btnFlipCanvasH').addEventListener('click', () => {
+        flipAllLayers(true);
+        closeAllPopovers();
+      });
+      document.getElementById('btnFlipCanvasV').addEventListener('click', () => {
+        flipAllLayers(false);
+        closeAllPopovers();
+      });
+
+      document.getElementById('btnExportPNG').addEventListener('click', () => {
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = state.canvasWidth;
+        exportCanvas.height = state.canvasHeight;
+        const eCtx = exportCanvas.getContext('2d');
+
+        if (state.backgroundMode !== 'transparent') {
+          eCtx.fillStyle = state.backgroundMode;
+          eCtx.fillRect(0, 0, state.canvasWidth, state.canvasHeight);
+        }
+
+        state.layers.forEach(l => {
+          if (!l.visible) return;
+          eCtx.save();
+          eCtx.globalAlpha = l.opacity;
+          eCtx.globalCompositeOperation = l.blendMode;
+          eCtx.drawImage(l.canvas, 0, 0);
+          eCtx.restore();
+        });
+
+        const link = document.createElement('a');
+        link.download = `ibisPaintX_${Date.now()}.png`;
+        link.href = exportCanvas.toDataURL('image/png');
+        link.click();
+        closeAllPopovers();
+        showToast('Exported PNG');
+      });
+
+      // Layer Management Buttons
+      document.getElementById('btnAddLayer').addEventListener('click', () => {
+        const newLayer = createLayerObject();
+        state.layers.splice(state.activeLayerIndex + 1, 0, newLayer);
+        state.activeLayerIndex++;
+        rebuildLayerDOMStack();
+        pushHistorySnapshot();
+      });
+
+      document.getElementById('btnDuplicateLayer').addEventListener('click', () => {
+        const src = getActiveLayer();
+        if (!src) return;
+        const dup = createLayerObject(`${src.name} Copy`);
+        dup.ctx.drawImage(src.canvas, 0, 0);
+        dup.opacity = src.opacity;
+        dup.blendMode = src.blendMode;
+        state.layers.splice(state.activeLayerIndex + 1, 0, dup);
+        state.activeLayerIndex++;
+        rebuildLayerDOMStack();
+        pushHistorySnapshot();
+        showToast('Layer Duplicated');
+      });
+
+      document.getElementById('btnMergeDown').addEventListener('click', () => {
+        if (state.activeLayerIndex <= 0) {
+          showToast('No layer below to merge');
+          return;
+        }
+        const top = state.layers[state.activeLayerIndex];
+        const bottom = state.layers[state.activeLayerIndex - 1];
+        if (top.visible) {
+          bottom.ctx.save();
+          bottom.ctx.globalAlpha = top.opacity;
+          bottom.ctx.globalCompositeOperation = top.blendMode;
+          bottom.ctx.drawImage(top.canvas, 0, 0);
+          bottom.ctx.restore();
+        }
+        state.layers.splice(state.activeLayerIndex, 1);
+        state.activeLayerIndex--;
+        rebuildLayerDOMStack();
+        pushHistorySnapshot();
+        showToast('Merged Down');
+      });
+
+      document.getElementById('btnDeleteLayer').addEventListener('click', () => {
+        if (state.layers.length <= 1) {
+          clearActiveLayer();
+          return;
+        }
+        state.layers.splice(state.activeLayerIndex, 1);
+        state.activeLayerIndex = Math.max(0, state.activeLayerIndex - 1);
+        rebuildLayerDOMStack();
+        pushHistorySnapshot();
+        showToast('Layer Deleted');
+      });
+
+      document.getElementById('btnLayerUp').addEventListener('click', () => {
+        if (state.activeLayerIndex < state.layers.length - 1) {
+          const idx = state.activeLayerIndex;
+          [state.layers[idx], state.layers[idx + 1]] = [state.layers[idx + 1], state.layers[idx]];
+          state.activeLayerIndex++;
+          rebuildLayerDOMStack();
+          pushHistorySnapshot();
+        }
+      });
+
+      document.getElementById('btnLayerDown').addEventListener('click', () => {
+        if (state.activeLayerIndex > 0) {
+          const idx = state.activeLayerIndex;
+          [state.layers[idx], state.layers[idx - 1]] = [state.layers[idx - 1], state.layers[idx]];
+          state.activeLayerIndex--;
+          rebuildLayerDOMStack();
+          pushHistorySnapshot();
+        }
+      });
+
+      document.getElementById('btnToggleClipping').addEventListener('click', () => {
+        const layer = getActiveLayer();
+        if (layer) {
+          layer.clipping = !layer.clipping;
+          updateLayersUI();
+          pushHistorySnapshot();
+        }
+      });
+
+      document.getElementById('btnToggleAlphaLock').addEventListener('click', () => {
+        const layer = getActiveLayer();
+        if (layer) {
+          layer.alphaLock = !layer.alphaLock;
+          updateLayersUI();
+          pushHistorySnapshot();
+        }
+      });
+
+      document.getElementById('layerBlendSelect').addEventListener('change', (e) => {
+        const layer = getActiveLayer();
+        if (layer) {
+          layer.blendMode = e.target.value;
+          rebuildLayerDOMStack();
+          pushHistorySnapshot();
+        }
+      });
+
+      document.getElementById('layerOpacitySlider').addEventListener('input', (e) => {
+        const layer = getActiveLayer();
+        if (layer) {
+          layer.opacity = Number(e.target.value) / 100;
+          layer.canvas.style.opacity = layer.opacity;
+          document.getElementById('layerOpacityText').textContent = `${e.target.value}%`;
+          updateLayersUI();
+        }
+      });
+
+      // Background Paper Selector
+      document.querySelectorAll('.bg-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.backgroundMode = btn.dataset.bg;
+          document.querySelectorAll('.bg-mode-btn').forEach(b => {
+            b.classList.remove('border-2', 'border-ibis-accent');
+            b.classList.add('border', 'border-ibis-border');
+          });
+          btn.classList.remove('border', 'border-ibis-border');
+          btn.classList.add('border-2', 'border-ibis-accent');
+
+          if (state.backgroundMode === 'transparent') {
+            paperBackground.className = 'absolute inset-0 checkerboard pointer-events-none';
+            paperBackground.style.backgroundColor = '';
+          } else {
+            paperBackground.className = 'absolute inset-0 pointer-events-none';
+            paperBackground.style.backgroundColor = state.backgroundMode;
+          }
+        });
+      });
+
+      // Brush Drawer Sliders
+      document.getElementById('drawerBrushSize').addEventListener('input', (e) => {
+        updateBrushSizeUI(Number(e.target.value));
+      });
+      document.getElementById('drawerBrushOpacity').addEventListener('input', (e) => {
+        updateBrushOpacityUI(Number(e.target.value) / 100);
+      });
+
+      // Color Sliders & Swatches
+      document.getElementById('sliderHue').addEventListener('input', (e) => {
+        state.hue = Number(e.target.value);
+        syncColorUI();
+      });
+      document.getElementById('sliderSat').addEventListener('input', (e) => {
+        state.sat = Number(e.target.value);
+        syncColorUI();
+      });
+      document.getElementById('sliderBri').addEventListener('input', (e) => {
+        state.bri = Number(e.target.value);
+        syncColorUI();
+      });
+      document.getElementById('btnAddSwatch').addEventListener('click', () => {
+        if (!state.swatches.includes(state.colorHex)) {
+          state.swatches.unshift(state.colorHex);
+          if (state.swatches.length > 24) state.swatches.pop();
+          renderSwatches();
+          showToast('Saved to Swatches');
+        }
+      });
+
+      // Text Tool Modal
+      document.getElementById('btnCloseTextModal').addEventListener('click', () => {
+        document.getElementById('textToolModal').classList.add('hidden');
+      });
+      document.getElementById('btnCancelText').addEventListener('click', () => {
+        document.getElementById('textToolModal').classList.add('hidden');
+      });
+      document.getElementById('btnConfirmText').addEventListener('click', () => {
+        const txt = document.getElementById('textInputField').value;
+        const size = Number(document.getElementById('textFontSize').value) || 64;
+        const weight = document.getElementById('textFontWeight').value;
+        if (txt.trim()) {
+          const layer = getActiveLayer();
+          layer.ctx.save();
+          layer.ctx.globalAlpha = state.brushOpacity;
+          layer.ctx.fillStyle = state.colorHex;
+          layer.ctx.font = `${weight} ${size}px Inter, sans-serif`;
+          layer.ctx.textBaseline = 'middle';
+          const lines = txt.split('\n');
+          lines.forEach((line, idx) => {
+            layer.ctx.fillText(line, state.textClickPos.x, state.textClickPos.y + idx * (size * 1.2));
+          });
+          layer.ctx.restore();
+          updateLayersUI();
+          pushHistorySnapshot();
+          showToast('Text Added');
+        }
+        document.getElementById('textInputField').value = '';
+        document.getElementById('textToolModal').classList.add('hidden');
+        setActiveTool('brush');
+      });
+
+      // Canvas Resize Modal
+      document.getElementById('btnCanvasResizeOpen').addEventListener('click', () => {
+        closeAllPopovers();
+        document.getElementById('inputCanvasW').value = state.canvasWidth;
+        document.getElementById('inputCanvasH').value = state.canvasHeight;
+        document.getElementById('canvasResizeModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseResizeModal').addEventListener('click', () => {
+        document.getElementById('canvasResizeModal').classList.add('hidden');
+      });
+      document.getElementById('btnCancelResize').addEventListener('click', () => {
+        document.getElementById('canvasResizeModal').classList.add('hidden');
+      });
+      document.querySelectorAll('.preset-size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [w, h] = btn.dataset.preset.split('x').map(Number);
+          document.getElementById('inputCanvasW').value = w;
+          document.getElementById('inputCanvasH').value = h;
+        });
+      });
+      document.getElementById('btnApplyResize').addEventListener('click', () => {
+        const nw = Math.max(100, Math.min(4096, Number(document.getElementById('inputCanvasW').value) || 1080));
+        const nh = Math.max(100, Math.min(4096, Number(document.getElementById('inputCanvasH').value) || 1080));
+        resizeAllCanvases(nw, nh);
+        document.getElementById('canvasResizeModal').classList.add('hidden');
+        showToast(`Canvas: ${nw} × ${nh}`);
+      });
+
+      function resizeAllCanvases(nw, nh) {
+        state.canvasWidth = nw;
+        state.canvasHeight = nh;
+        state.rulerCenter = { x: nw / 2, y: nh / 2 };
+
+        state.layers.forEach(l => {
+          const temp = document.createElement('canvas');
+          temp.width = l.canvas.width;
+          temp.height = l.canvas.height;
+          temp.getContext('2d').drawImage(l.canvas, 0, 0);
+
+          l.canvas.width = nw;
+          l.canvas.height = nh;
+          l.ctx.drawImage(temp, 0, 0);
+        });
+
+        ensureBufferSizes();
+        clearSelection();
+        centerCanvasInViewport();
+        renderOverlayIndicators();
+        pushHistorySnapshot();
+      }
+
+      // Zoom Buttons
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        const rect = viewport.getBoundingClientRect();
+        zoomAtPoint(1.25, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        const rect = viewport.getBoundingClientRect();
+        zoomAtPoint(0.8, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      });
+      document.getElementById('btnResetZoom').addEventListener('click', centerCanvasInViewport);
+      document.getElementById('btnResetZoomTop').addEventListener('click', centerCanvasInViewport);
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+        if (e.code === 'Space') {
+          state.isSpacePressed = true;
+          viewport.style.cursor = 'grab';
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) document.getElementById('btnRedo').click();
+          else document.getElementById('btnUndo').click();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          document.getElementById('btnRedo').click();
+        }
+        if (e.key.toLowerCase() === 'e') {
+          document.getElementById('btnQuickSwapEraser').click();
+        }
+        if (e.key.toLowerCase() === 'b') {
+          setActiveTool('brush');
+        }
+        if (e.key.toLowerCase() === 'i') {
+          setActiveTool('eyedropper');
+        }
+        if (e.key === '[') {
+          updateBrushSizeUI(state.brushSize - Math.max(1, Math.round(state.brushSize * 0.15)));
+        }
+        if (e.key === ']') {
+          updateBrushSizeUI(state.brushSize + Math.max(1, Math.round(state.brushSize * 0.15)));
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          state.isSpacePressed = false;
+          viewport.style.cursor = 'crosshair';
+        }
+      });
+
+      window.addEventListener('resize', centerCanvasInViewport);
+
+      /* -------------------------------------------------------------------------- */
+      /*                            19. INITIALIZATION                              */
+      /* -------------------------------------------------------------------------- */
+      function initApp() {
+        const initialLayer = createLayerObject('Layer 1');
+        state.layers.push(initialLayer);
+        state.activeLayerIndex = 0;
+
+        rebuildLayerDOMStack();
+        renderBrushList();
+        renderSwatches();
+        syncColorUI();
+        updateBrushSizeUI(12);
+        updateBrushOpacityUI(1.0);
+        centerCanvasInViewport();
+        pushHistorySnapshot();
+      }
+
+      window.addEventListener('load', initApp);
+    })();
+  </script>
+</body>
+</html>
